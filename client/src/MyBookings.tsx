@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
+import { useBeforeStart } from "./useBeforeStart";
 import { useAuthenticatedList } from "./useAuthenticatedList";
 
 type Receipt = {
@@ -22,27 +23,13 @@ function ReceiptStatus({ receipt, token, signOut, refresh }: {
   const [cancelled, setCancelled] = useState(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
-  const [now, setNow] = useState(Date.now);
   const start = Date.parse(receipt.startsAt);
   const confirmed = receipt.status === "confirmed" && !cancelled;
-  useEffect(() => {
-    if (!confirmed || !(start > now)) return;
-    const checkTime = () => setNow(Date.now());
-    // Browsers accept timeout delays up to a signed 32-bit integer.
-    const timer = window.setTimeout(checkTime, Math.min(start - Date.now(), 2_147_483_647));
-    window.addEventListener("focus", checkTime);
-    return () => {
-      window.clearTimeout(timer);
-      window.removeEventListener("focus", checkTime);
-    };
-  }, [confirmed, start, now]);
+  const beforeStart = useBeforeStart(start, confirmed);
 
   async function cancel() {
     if (pending || !confirmed) return;
-    if (Date.now() >= start) {
-      setNow(Date.now());
-      return;
-    }
+    if (Date.now() >= start) return;
     setPending(true);
     setError("");
     try {
@@ -67,7 +54,7 @@ function ReceiptStatus({ receipt, token, signOut, refresh }: {
 
   return <div>
     <p aria-live="polite">{confirmed ? "Confirmed" : "Cancelled"}</p>
-    {confirmed && start > now && <button className="quiet" disabled={pending} onClick={cancel}>
+    {beforeStart && <button className="quiet" disabled={pending} onClick={cancel}>
       {pending ? "Cancelling…" : "Cancel"}
     </button>}
     {error && <p role="alert">{error}</p>}
