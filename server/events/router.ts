@@ -51,8 +51,8 @@ export function createEventsRouter(pool: Pool) {
       return;
     }
     const booking = await reserveTickets(pool, req.params.id, res.locals.userId, tickets);
-    if (!booking) {
-      res.status(409).json({ error: "The event is unavailable or has too few seats remaining." });
+    if ("error" in booking) {
+      res.status(409).json(booking);
       return;
     }
     res.status(201).json(booking);
