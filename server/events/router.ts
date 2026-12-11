@@ -6,8 +6,15 @@ export function createEventsRouter(pool: Pool) {
   const router = Router();
   router.use(requireAuth);
 
-  router.get("/", (_req, res) => {
-    res.json([]);
+  router.get("/", async (_req, res) => {
+    const result = await pool.query(
+      `SELECT id, code, name, venue, category, starts_at AS "startsAt",
+              price_minor AS "priceMinor", seats_available AS "seatsAvailable"
+       FROM events
+       WHERE starts_at > CURRENT_TIMESTAMP
+       ORDER BY starts_at, id`,
+    );
+    res.json(result.rows);
   });
   router.post("/", async (req, res) => {
     const account = await pool.query("SELECT role FROM users WHERE id = $1", [res.locals.userId]);
