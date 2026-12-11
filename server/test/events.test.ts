@@ -40,6 +40,29 @@ const editedDetails = {
   startsAt: "2031-08-01T10:00:00.000Z", priceMinor: 18_000,
 };
 
+it("allows only an admin to add seats and reopens a sold-out event for booking", async () => {
+  const admin = await loginAs(app, db.pool, "admin");
+  const buyer = await loginAs(app, db.pool, "user");
+  const created = await createEvent(admin, { ...event, seatsAvailable: 1 }).expect(201);
+  const path = `/api/events/${created.body.id}`;
+  const book = () => request(app).post(path + "/book").set("Authorization", buyer).send({ tickets: 1 });
+  const add = () => request(app).post(path + "/add-seats");
+  await book().expect(201);
+  await book().expect(409);
+  await add().send({ seats: 2 }).expect(401);
+  await add().set("Authorization", buyer).send({ seats: 2 }).expect(403);
+  for (const seats of [undefined, null, 0, -1, 1.5, "2", 2147483648]) {
+    await add().set("Authorization", admin).send({ seats }).expect(400);
+  }
+  await add().set("Authorization", admin).send({ seats: 2147483647 }).expect(409);
+  await book().expect(409);
+  await add().set("Authorization", admin).send({ seats: 2 }).expect(200, { seatsAvailable: 2 });
+  await book().expect(201);
+  await add().set("Authorization", admin).send({ seats: 3 }).expect(200, { seatsAvailable: 4 });
+  const list = await request(app).get("/api/events").set("Authorization", buyer).expect(200);
+  expect(list.body[0].seatsAvailable).toBe(4);
+});
+
 it("lets only an admin delete an event while preserving receipts and owner cancellation", async () => {
   const admin = await loginAs(app, db.pool, "admin");
   const buyer = await loginAs(app, db.pool, "user");

@@ -69,6 +69,34 @@ it("hides event management controls from a regular user", async () => {
   expect(screen.queryByRole("button", { name: "Create event" })).toBeNull();
   expect(screen.queryByRole("button", { name: "Edit event" })).toBeNull();
   expect(screen.queryByRole("button", { name: "Delete event" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Add seats" })).toBeNull();
+});
+
+it("lets an admin add seats to a sold-out event and restores its booking control", async () => {
+  sessionStorage.setItem("accessToken", "admin-token");
+  const headers = { Allow: "GET, HEAD, POST" };
+  const listing = (seatsAvailable: number) => Response.json([{ ...studioEvent, seatsAvailable }], { headers });
+  const api = vi.fn().mockResolvedValueOnce(listing(0))
+    .mockResolvedValueOnce(Response.json({ seatsAvailable: 3 })).mockResolvedValueOnce(listing(3));
+  vi.stubGlobal("fetch", api);
+  const user = userEvent.setup();
+  openDashboard();
+  await screen.findByText("Sold out");
+  expect(screen.queryByRole("button", { name: "Book tickets" })).toBeNull();
+  const input = screen.getByRole("spinbutton", { name: "Seats to add" });
+  await user.type(input, "1.5");
+  await user.click(screen.getByRole("button", { name: "Add seats" }));
+  expect(api).toHaveBeenCalledTimes(1);
+  await user.clear(input);
+  await user.type(input, "3");
+  await user.click(screen.getByRole("button", { name: "Add seats" }));
+  await screen.findByText("3 seats available");
+  expect(screen.getByRole("button", { name: "Book tickets" })).toBeTruthy();
+  const [url, options] = api.mock.calls[1];
+  expect(url).toBe("/api/events/studio/add-seats");
+  expect(options.method).toBe("POST");
+  expect(new Headers(options.headers).get("Authorization")).toBe("Bearer admin-token");
+  expect(JSON.parse(options.body)).toEqual({ seats: 3 });
 });
 
 it("lets an admin delete the selected event after confirmation", async () => {
