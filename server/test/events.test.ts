@@ -28,6 +28,13 @@ function createEvent(authorization: string, body: typeof event) {
   return request(app).post("/api/events").set("Authorization", authorization).send(body);
 }
 
+it("advertises event creation on the dashboard only for an admin", async () => {
+  const admin = await loginAs(app, db.pool, "admin");
+  const user = await loginAs(app, db.pool, "user");
+  await request(app).get("/api/events").set("Authorization", admin).expect(200).expect("Allow", /\bPOST\b/);
+  await request(app).get("/api/events").set("Authorization", user).expect(200).expect("Allow", "GET, HEAD");
+});
+
 const editedDetails = {
   code: "MATINEE", name: "Afternoon concert", venue: "Studio", category: "music",
   startsAt: "2031-08-01T10:00:00.000Z", priceMinor: 18_000,

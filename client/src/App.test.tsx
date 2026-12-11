@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, cleanup, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, expect, it, vi } from "vitest";
@@ -15,6 +15,60 @@ afterEach(() => {
 function openDashboard() {
   render(<MemoryRouter initialEntries={["/dashboard"]}><App /></MemoryRouter>);
 }
+
+const studioEvent = { id: "studio", code: "STUDIO", name: "Studio concert", category: "Music",
+  venue: "City Hall", startsAt: new Date(2031, 5, 8, 19).toISOString(), priceMinor: 12550, seatsAvailable: 12 };
+
+it("lets an admin create and edit an event on the dashboard", async () => {
+  sessionStorage.setItem("accessToken", "admin-token");
+  const adminList = (items: typeof studioEvent[]) => Response.json(items, { headers: { Allow: "GET, HEAD, POST" } });
+  const fetchApi = vi.fn()
+    .mockResolvedValueOnce(adminList([]))
+    .mockResolvedValueOnce(Response.json({ id: studioEvent.id }, { status: 201 }))
+    .mockResolvedValueOnce(adminList([studioEvent]))
+    .mockResolvedValueOnce(Response.json({ id: studioEvent.id }))
+    .mockResolvedValueOnce(adminList([{ ...studioEvent, name: "Late concert" }]));
+  vi.stubGlobal("fetch", fetchApi);
+  const user = userEvent.setup();
+  openDashboard();
+  await user.click(await screen.findByRole("button", { name: "Create event" }));
+  for (const [label, value] of Object.entries({
+    Code: "STUDIO", Name: "Studio concert", Category: "Music", Venue: "City Hall",
+    "Starts at": "2031-06-08T19:00", "Ticket price (₹)": "125.50", "Available seats": "12",
+  })) {
+    fireEvent.change(screen.getByLabelText(label), { target: { value } });
+  }
+  await user.click(screen.getByRole("button", { name: "Save event" }));
+  await screen.findByRole("heading", { name: studioEvent.name });
+  await user.click(screen.getByRole("button", { name: "Edit event" }));
+  const name = screen.getByLabelText("Name") as HTMLInputElement;
+  expect(name.value).toBe(studioEvent.name);
+  expect(screen.queryByLabelText("Available seats")).toBeNull();
+  await user.clear(name);
+  await user.type(name, "Late concert");
+  await user.click(screen.getByRole("button", { name: "Save event" }));
+  await screen.findByRole("heading", { name: "Late concert" });
+  const { id, seatsAvailable, ...details } = studioEvent;
+  for (const [index, url, method, body] of [
+    [1, "/api/events", "POST", { ...details, seatsAvailable }],
+    [3, "/api/events/" + id, "PUT", { ...details, name: "Late concert" }],
+  ] as const) {
+    const [path, options] = fetchApi.mock.calls[index];
+    expect(path).toBe(url);
+    expect(options.method).toBe(method);
+    expect(new Headers(options.headers).get("Authorization")).toBe("Bearer admin-token");
+    expect(JSON.parse(options.body)).toEqual(body);
+  }
+});
+
+it("hides event management controls from a regular user", async () => {
+  sessionStorage.setItem("accessToken", "buyer-token");
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json([studioEvent], { headers: { Allow: "GET, HEAD" } })));
+  openDashboard();
+  await screen.findByRole("heading", { name: studioEvent.name });
+  expect(screen.queryByRole("button", { name: "Create event" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Edit event" })).toBeNull();
+});
 
 it("cancels only an upcoming confirmed receipt and shows the restored seats on return", async () => {
   sessionStorage.setItem("accessToken", "buyer-token");
