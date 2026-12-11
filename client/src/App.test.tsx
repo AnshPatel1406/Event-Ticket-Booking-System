@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, expect, it, vi } from "vitest";
@@ -53,4 +53,33 @@ it("clears an expired session when the API returns 401", async () => {
   openDashboard();
   expect(await screen.findByRole("heading", { name: "Sign in" })).toBeTruthy();
   expect(sessionStorage.getItem("accessToken")).toBeNull();
+});
+
+it("books the selected quantity for the chosen event and reloads its available seats", async () => {
+  sessionStorage.setItem("accessToken", "fan-token");
+  const jazz = { id: "jazz", code: "JAZZ", name: "Jazz Night", venue: "Hall", category: "Concert",
+    startsAt: "2031-06-11T18:30:00Z", priceMinor: 12500, seatsAvailable: 8 };
+  const folk = { ...jazz, id: "folk", code: "FOLK", name: "Folk Night", seatsAvailable: 6 };
+  const fetchApi = vi.fn()
+    .mockResolvedValueOnce(Response.json([jazz, folk]))
+    .mockResolvedValueOnce(Response.json({ id: "receipt" }, { status: 201 }))
+    .mockResolvedValueOnce(Response.json([jazz, { ...folk, seatsAvailable: 2 }]));
+  vi.stubGlobal("fetch", fetchApi);
+  const user = userEvent.setup();
+  openDashboard();
+  await screen.findByText(folk.name);
+  const card = within(screen.getAllByRole("listitem")[1]);
+  const quantity = card.getByRole("spinbutton", { name: "Tickets" });
+  await user.clear(quantity);
+  await user.type(quantity, "3");
+  await user.click(card.getByRole("button", { name: "Book tickets" }));
+
+  expect(await card.findByText("2 seats available")).toBeTruthy();
+  expect(card.getByRole("status").textContent).toMatch(/booked/i);
+  expect(screen.getByText("8 seats available")).toBeTruthy();
+  const [url, options] = fetchApi.mock.calls[1];
+  expect(url).toBe("/api/events/folk/book");
+  expect(options.method).toBe("POST");
+  expect(new Headers(options.headers).get("Authorization")).toBe("Bearer fan-token");
+  expect(JSON.parse(options.body)).toEqual({ tickets: 3 });
 });
