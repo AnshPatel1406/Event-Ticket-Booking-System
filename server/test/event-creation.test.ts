@@ -32,17 +32,19 @@ async function loginAs(role: "user" | "admin") {
   return `Bearer ${login.body.token}`;
 }
 
+function createEvent(authorization: string, body: typeof event) {
+  return request(app).post("/api/events").set("Authorization", authorization).send(body);
+}
+
 it("forbids a regular user from creating an event", async () => {
   const body = { ...event, code: "DENIED-01" };
-  await request(app).post("/api/events").set("Authorization", await loginAs("user"))
-    .send(body).expect(403);
+  await createEvent(await loginAs("user"), body).expect(403);
   const saved = await db.pool.query("SELECT id FROM events WHERE code = $1", [body.code]);
   expect(saved.rows).toHaveLength(0);
 });
 
 it("creates and persists the event for an admin", async () => {
-  const response = await request(app).post("/api/events").set("Authorization", await loginAs("admin"))
-    .send(event).expect(201);
+  const response = await createEvent(await loginAs("admin"), event).expect(201);
   expect(response.body.id).toEqual(expect.any(String));
   const saved = await db.pool.query("SELECT * FROM events WHERE id = $1", [response.body.id]);
   expect(saved.rows).toHaveLength(1);
@@ -56,10 +58,8 @@ it("rejects a duplicate event code and preserves the first event", async () => {
   const admin = await loginAs("admin");
   const first = { ...event, code: "DUP-01" };
   const second = { ...first, name: "Replacement concert", seatsAvailable: 10 };
-  const created = await request(app).post("/api/events").set("Authorization", admin)
-    .send(first).expect(201);
-  await request(app).post("/api/events").set("Authorization", admin)
-    .send(second).expect(409, { error: "Event code already exists." });
+  const created = await createEvent(admin, first).expect(201);
+  await createEvent(admin, second).expect(409, { error: "Event code already exists." });
 
   const saved = await db.pool.query("SELECT id, name, seats_available FROM events WHERE code = $1", [first.code]);
   expect(saved.rows).toEqual([{ id: created.body.id, name: first.name, seats_available: first.seatsAvailable }]);
