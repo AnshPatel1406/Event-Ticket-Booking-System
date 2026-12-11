@@ -7,10 +7,13 @@
     "node": ">=24"
   },
   "scripts": {
+    "env:init": "node scripts/init-env.mjs",
+    "db:up": "docker compose up -d --wait db",
+    "db:migrate": "node --env-file-if-exists=.env server/scripts/migrate.ts",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "db:test:up": "docker compose up -d --wait test-db",
-    "db:test:down": "docker compose down"
+    "db:test:down": "docker compose rm --stop --force test-db"
   },
   "dependencies": {
     "bcryptjs": "^3.0.3",
