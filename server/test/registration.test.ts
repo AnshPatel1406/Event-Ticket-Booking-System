@@ -5,21 +5,25 @@ import { createApp } from "../app.js";
 import { createTestDatabase } from "./database.js";
 
 let db: Awaited<ReturnType<typeof createTestDatabase>>;
+let app: ReturnType<typeof createApp>;
 
 beforeAll(async () => {
   db = await createTestDatabase();
+  app = createApp(db.pool);
 });
 
 afterAll(async () => {
   await db?.close();
 });
 
+function register(email: string, password: string) {
+  return request(app).post("/api/auth/register").send({ email, password });
+}
+
 it("registers a customer and persists a verifiable password hash", async () => {
   const email = "attendee@example.test";
   const password = "sample-registration-password";
-  const response = await request(createApp(db.pool))
-    .post("/api/auth/register")
-    .send({ email, password });
+  const response = await register(email, password);
 
   expect(response.status).toBe(201);
   expect(response.body).toEqual({ id: expect.any(String), email, role: "user" });
@@ -36,14 +40,11 @@ it("registers a customer and persists a verifiable password hash", async () => {
 });
 
 it("rejects a duplicate email and preserves the original account", async () => {
-  const app = createApp(db.pool);
   const email = "returning@example.test";
-  const first = await request(app).post("/api/auth/register")
-    .send({ email, password: "first-password" });
+  const first = await register(email, "first-password");
   expect(first.status).toBe(201);
 
-  const second = await request(app).post("/api/auth/register")
-    .send({ email, password: "second-password" });
+  const second = await register(email, "second-password");
   const saved = await db.pool.query("SELECT id FROM users WHERE email = $1", [email]);
   expect(saved.rows).toEqual([{ id: first.body.id }]);
   expect(second.status).toBe(409);
