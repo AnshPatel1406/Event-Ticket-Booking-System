@@ -1,16 +1,20 @@
 type Query = Record<string, unknown>;
 
+const timestampWithZone = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d{1,3})?)?(Z|[+-]\d{2}:\d{2})$/i;
+
+function validTimestamp(value: string | null) {
+  return value === null || (timestampWithZone.test(value) && Number.isFinite(Date.parse(value)));
+}
+
+function validPrice(value: string | null) {
+  return value === null || (/^\d+$/.test(value) && Number(value) <= 2147483647);
+}
+
 export function searchParameters(query: Query) {
   const keys = ["name", "venue", "category", "from", "until", "minPriceMinor", "maxPriceMinor"];
   if (keys.some(key => query[key] !== undefined && typeof query[key] !== "string")) return null;
   const [name, venue, category, from, until, min, max] = keys.map(key => String(query[key] ?? "").trim() || null);
-  for (const date of [from, until]) {
-    if (date && (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d{1,3})?)?(Z|[+-]\d{2}:\d{2})$/i.test(date)
-      || !Number.isFinite(Date.parse(date)))) return null;
-  }
-  for (const price of [min, max]) {
-    if (price && (!/^\d+$/.test(price) || Number(price) > 2147483647)) return null;
-  }
+  if (![from, until].every(validTimestamp) || ![min, max].every(validPrice)) return null;
   if (from && until && Date.parse(from) >= Date.parse(until)) return null;
   if (min && max && Number(min) > Number(max)) return null;
   return [name, venue, category, from && new Date(from), until && new Date(until),
