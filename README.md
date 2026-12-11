@@ -1,0 +1,37 @@
+# Event Ticket Booking System
+
+The TypeScript API supports registration, JWT login, admin event creation and upcoming-event listing. It uses Express and PostgreSQL.
+
+## Run the API locally
+
+Install Node.js 24 or later and start Docker with Compose v2. From the repository root, run these commands in order.
+
+```sh
+npm ci
+npm run env:init
+npm run db:up
+npm run db:migrate
+npm run admin:create
+npm start
+```
+
+The API listens at `http://127.0.0.1:3000`. Stop the server with Ctrl+C. On later runs, start the database, apply pending migrations and run `npm start`.
+
+## Sign in as the demo admin
+
+Open the local `.env` file and use `DEMO_ADMIN_EMAIL` and `DEMO_ADMIN_PASSWORD` as the `email` and `password` fields of a JSON request to `POST /api/auth/login`. A successful response contains a `token`. Set the HTTP header `Authorization: Bearer <token>` on `GET /api/events` or the admin-only `POST /api/events`.
+
+`env:init` generates a random signing secret and demo password on first use. Git ignores `.env`. Repeating `admin:create` with the same credentials preserves the account. If the email belongs to a different account, choose a free demo email in `.env` and rerun the command.
+
+## Databases and tests
+
+The local app uses port 55433 and a persistent Docker volume. Use `docker compose stop db` to stop PostgreSQL while retaining its data. Set `DATABASE_URL` in `.env` to use another PostgreSQL database. The server reads `PORT` and defaults to loopback for `HOST`.
+
+The integration tests use a separate disposable PostgreSQL service on port 55432. Run them from a second terminal.
+
+```sh
+npm run db:test:up
+npm test
+npm run typecheck
+npm run db:test:down
+```
