@@ -1,7 +1,8 @@
 import { useCallback, useState } from "react";
-import { Navigate, Route, Routes } from "react-router-dom";
+import { Navigate, NavLink, Route, Routes } from "react-router-dom";
 import { AuthScreen } from "./AuthScreen";
 import { Dashboard } from "./Dashboard";
+import { MyBookings } from "./MyBookings";
 
 export function App() {
   const [token, setToken] = useState(() => sessionStorage.getItem("accessToken"));
@@ -17,14 +18,19 @@ export function App() {
 
   const dashboard = <Navigate to="/dashboard" replace />;
   return <>
-    <header className="site-header flex items-center justify-between">
+    <header className="site-header flex flex-wrap items-center justify-between gap-4">
       <span className="brand flex items-center gap-3"><i className="brand-icon" aria-hidden="true" />Box Office</span>
-      {token && <button className="quiet" onClick={signOut}>Sign out</button>}
+      {token && <nav aria-label="Account" className="flex flex-wrap items-center gap-4">
+        <NavLink className="quiet" to="/dashboard">Upcoming events</NavLink>
+        <NavLink className="quiet" to="/my-bookings">My Bookings</NavLink>
+        <button className="quiet" onClick={signOut}>Sign out</button>
+      </nav>}
     </header>
     <Routes>
       <Route path="/register" element={token ? dashboard : <AuthScreen key="register" register onLogin={signIn} />} />
       <Route path="/login" element={token ? dashboard : <AuthScreen key="login" onLogin={signIn} />} />
       <Route path="/dashboard" element={token ? <Dashboard token={token} signOut={signOut} /> : <Navigate to="/login" replace />} />
+      <Route path="/my-bookings" element={token ? <MyBookings token={token} signOut={signOut} /> : <Navigate to="/login" replace />} />
       <Route path="*" element={<Navigate to={token ? "/dashboard" : "/login"} replace />} />
     </Routes>
   </>;
