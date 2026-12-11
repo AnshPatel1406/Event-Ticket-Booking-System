@@ -11,6 +11,7 @@
     "env:init": "node scripts/init-env.mjs",
     "db:up": "docker compose up -d --wait db",
     "db:migrate": "node --env-file-if-exists=.env server/scripts/migrate.ts",
+    "admin:create": "node --env-file-if-exists=.env server/scripts/create-admin.ts",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "db:test:up": "docker compose up -d --wait test-db",
