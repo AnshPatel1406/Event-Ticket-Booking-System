@@ -5,7 +5,7 @@ export async function reserveTickets(pool: Pool, eventId: string, buyerId: strin
   const result = await pool.query<{ id: string | null; started: boolean }>(
     `WITH reserved AS (
        UPDATE events SET seats_available = seats_available - $1
-       WHERE id = $2 AND starts_at > CURRENT_TIMESTAMP AND seats_available >= $1
+       WHERE id = $2 AND archived_at IS NULL AND starts_at > CURRENT_TIMESTAMP AND seats_available >= $1
        RETURNING id, price_minor
      ), booked AS (
        INSERT INTO bookings (user_id, event_id, tickets, unit_price_minor)
@@ -13,7 +13,7 @@ export async function reserveTickets(pool: Pool, eventId: string, buyerId: strin
        RETURNING id
      )
      SELECT (SELECT id FROM booked) AS id, starts_at <= CURRENT_TIMESTAMP AS started
-     FROM events WHERE id = $2`,
+     FROM events WHERE id = $2 AND archived_at IS NULL`,
     [tickets, eventId, buyerId],
   );
   const event = result.rows[0];

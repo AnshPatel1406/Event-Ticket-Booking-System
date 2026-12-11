@@ -37,7 +37,7 @@ export function createEventsRouter(pool: Pool) {
       `SELECT id, code, name, venue, category, starts_at AS "startsAt",
               price_minor AS "priceMinor", seats_available AS "seatsAvailable"
        FROM events
-       WHERE starts_at > CURRENT_TIMESTAMP
+       WHERE archived_at IS NULL AND starts_at > CURRENT_TIMESTAMP
        ORDER BY starts_at, id`,
     );
     res.set("Allow", await isAdmin(res.locals.userId) ? "GET, HEAD, POST" : "GET, HEAD");
@@ -71,7 +71,7 @@ export function createEventsRouter(pool: Pool) {
     try {
       const updated = await pool.query(
         `UPDATE events SET code = $1, name = $2, venue = $3, category = $4, starts_at = $5, price_minor = $6
-         WHERE id = CASE WHEN pg_input_is_valid($7, 'uuid') THEN $7::uuid END RETURNING id`,
+         WHERE archived_at IS NULL AND id = CASE WHEN pg_input_is_valid($7, 'uuid') THEN $7::uuid END RETURNING id`,
         [...details, req.params.id],
       );
       if (!updated.rowCount) {
@@ -87,6 +87,19 @@ export function createEventsRouter(pool: Pool) {
       }
       throw error;
     }
+  });
+
+  router.delete("/:id", requireAdmin, async (req, res) => {
+    const archived = await pool.query(
+      `UPDATE events SET archived_at = CURRENT_TIMESTAMP
+       WHERE archived_at IS NULL AND id = CASE WHEN pg_input_is_valid($1, 'uuid') THEN $1::uuid END`,
+      [req.params.id],
+    );
+    if (!archived.rowCount) {
+      res.status(404).json({ error: "Event not found." });
+      return;
+    }
+    res.sendStatus(204);
   });
 
   router.post("/:id/book", async (req, res) => {
