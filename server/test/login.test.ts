@@ -26,3 +26,24 @@ it("logs in a registered user and signs an expiring JWT for their account", asyn
     await db.close();
   }
 });
+
+it("returns the same 401 error without a token for a wrong password and an unknown email", async () => {
+  const db = await createTestDatabase();
+  try {
+    const api = request(createApp(db.pool));
+    const credentials = { email: "registered@example.test", password: "registered-password" };
+    await api.post("/api/auth/register").send(credentials).expect(201);
+
+    const wrongPassword = await api.post("/api/auth/login")
+      .send({ ...credentials, password: "wrong-password" });
+    const unknownEmail = await api.post("/api/auth/login")
+      .send({ ...credentials, email: "unknown@example.test" });
+
+    for (const response of [wrongPassword, unknownEmail]) {
+      expect(response.status).toBe(401);
+      expect(response.body).toEqual({ error: "Invalid email or password." });
+    }
+  } finally {
+    await db.close();
+  }
+});
