@@ -16,16 +16,20 @@ export function Dashboard({ token, signOut }: { token: string; signOut: () => vo
     setEditor(target);
   }
 
+  function eventListChanged(message: string) {
+    setNotice(message);
+    setEditor(null);
+    refresh();
+  }
+
   return <main className="dashboard">
     <h1>Upcoming events</h1>
     {canManage && <div className="mb-5">
       {editor ? <EventForm key={editor === "create" ? "create" : editor.id}
         event={editor === "create" ? undefined : editor} token={token} signOut={signOut}
-        close={() => setEditor(null)} saved={() => {
-          setNotice(editor === "create" ? "Event created." : "Event updated.");
-          setEditor(null);
-          refresh();
-        }} /> : <button className="primary" onClick={() => openEditor("create")}>Create event</button>}
+        close={() => setEditor(null)}
+        saved={() => eventListChanged(editor === "create" ? "Event created." : "Event updated.")}
+      /> : <button className="primary" onClick={() => openEditor("create")}>Create event</button>}
       {notice && <p role="status">{notice}</p>}
     </div>}
     {error ? <div className="notice" role="alert">Could not load events. <button className="quiet" onClick={refresh}>Try again</button></div>
@@ -35,10 +39,8 @@ export function Dashboard({ token, signOut }: { token: string; signOut: () => vo
           <BookingForm event={event} token={token} signOut={signOut} refresh={refresh} />
           {canManage && !editor && <div className="mt-3 flex flex-wrap gap-4">
             <button className="quiet" onClick={() => openEditor(event)}>Edit event</button>
-            <DeleteEvent event={event} token={token} signOut={signOut} onDeleted={() => {
-              setNotice(`${event.name} removed from upcoming events.`);
-              refresh();
-            }} />
+            <DeleteEvent event={event} token={token} signOut={signOut}
+              onDeleted={() => eventListChanged(`${event.name} removed from upcoming events.`)} />
           </div>}
         </EventCard>)}</ul>}
   </main>;
