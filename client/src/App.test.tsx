@@ -15,6 +15,30 @@ function openDashboard() {
   render(<MemoryRouter initialEntries={["/dashboard"]}><App /></MemoryRouter>);
 }
 
+it("opens the signed-in buyer's receipts from the dashboard", async () => {
+  sessionStorage.setItem("accessToken", "buyer-token");
+  const fetchApi = vi.fn()
+    .mockResolvedValueOnce(Response.json([]))
+    .mockResolvedValueOnce(Response.json([
+      { id: "a", eventName: "Jazz Night", tickets: 2, totalMinor: "25050", status: "confirmed" },
+      { id: "b", eventName: "Folk Night", tickets: 1, totalMinor: "9007199254740993", status: "cancelled" },
+    ]));
+  vi.stubGlobal("fetch", fetchApi);
+  openDashboard();
+  await userEvent.setup().click(screen.getByRole("link", { name: "My Bookings" }));
+  expect(await screen.findByRole("heading", { name: "My Bookings" })).toBeTruthy();
+  const [jazz, folk] = await screen.findAllByRole("listitem");
+  for (const [card, fields] of [
+    [jazz, ["Jazz Night", "2 tickets", "₹250.50", "Confirmed"]],
+    [folk, ["Folk Night", "1 ticket", "₹9,00,71,99,25,47,409.93", "Cancelled"]],
+  ] as const) {
+    for (const field of fields) expect(within(card).getByText(field)).toBeTruthy();
+  }
+  const [url, options] = fetchApi.mock.calls[1];
+  expect(url).toBe("/api/bookings/me");
+  expect(new Headers(options.headers).get("Authorization")).toBe("Bearer buyer-token");
+});
+
 it("registers and signs in from a protected dashboard, lists events, and signs out", async () => {
   const event = { id: "1", code: "JAZZ", name: "Midnight Jazz", venue: "Town Hall",
     category: "Concert", startsAt: "2031-06-11T18:30:00Z", priceMinor: 12500, seatsAvailable: 8 };
