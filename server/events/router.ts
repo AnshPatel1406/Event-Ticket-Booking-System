@@ -1,6 +1,7 @@
 import { Router } from "express";
 import type { Pool } from "pg";
 import { requireAuth } from "../auth/require-auth.ts";
+import { reserveTickets } from "../bookings/reserve.ts";
 
 export function createEventsRouter(pool: Pool) {
   const router = Router();
@@ -49,22 +50,12 @@ export function createEventsRouter(pool: Pool) {
       res.status(400).json({ error: "Tickets must be a positive whole number within the event capacity." });
       return;
     }
-    const result = await pool.query(
-      `WITH reserved AS (
-         UPDATE events SET seats_available = seats_available - $1
-         WHERE id = $2 AND starts_at > CURRENT_TIMESTAMP AND seats_available >= $1
-         RETURNING id, price_minor
-       )
-       INSERT INTO bookings (user_id, event_id, tickets, unit_price_minor)
-       SELECT $3, id, $1, price_minor FROM reserved
-       RETURNING id`,
-      [tickets, req.params.id, res.locals.userId],
-    );
-    if (!result.rowCount) {
+    const booking = await reserveTickets(pool, req.params.id, res.locals.userId, tickets);
+    if (!booking) {
       res.status(409).json({ error: "The event is unavailable or has too few seats remaining." });
       return;
     }
-    res.status(201).json(result.rows[0]);
+    res.status(201).json(booking);
   });
   return router;
 }
