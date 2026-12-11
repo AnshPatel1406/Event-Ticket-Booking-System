@@ -3,6 +3,7 @@ import type { Pool } from "pg";
 import { requireAuth } from "../auth/require-auth.ts";
 import { reserveTickets } from "../bookings/reserve.ts";
 import { addSeats } from "./add-seats.ts";
+import { searchParameters } from "./search.ts";
 
 function validCount(value: unknown): value is number {
   return typeof value === "number" && Number.isInteger(value) && value >= 0 && value <= 2147483647;
@@ -37,13 +38,25 @@ export function createEventsRouter(pool: Pool) {
     next();
   };
 
-  router.get("/", async (_req, res) => {
+  router.get(["/", "/search"], async (req, res) => {
+    const params = searchParameters(req.path === "/" ? {} : req.query);
+    if (!params) {
+      res.status(400).json({ error: "Invalid event search range or filter." });
+      return;
+    }
     const result = await pool.query(
       `SELECT id, code, name, venue, category, starts_at AS "startsAt",
               price_minor AS "priceMinor", seats_available AS "seatsAvailable"
        FROM events
        WHERE archived_at IS NULL AND starts_at > CURRENT_TIMESTAMP
-       ORDER BY starts_at, id`,
+         AND ($1::text IS NULL OR strpos(lower(name), lower($1)) > 0)
+         AND ($2::text IS NULL OR strpos(lower(venue), lower($2)) > 0)
+         AND ($3::text IS NULL OR lower(category) = lower($3))
+         AND ($4::timestamptz IS NULL OR starts_at >= $4)
+         AND ($5::timestamptz IS NULL OR starts_at < $5)
+         AND ($6::integer IS NULL OR price_minor >= $6)
+         AND ($7::integer IS NULL OR price_minor <= $7)
+       ORDER BY starts_at, id`, params,
     );
     res.set("Allow", await isAdmin(res.locals.userId) ? "GET, HEAD, POST" : "GET, HEAD");
     res.set("Cache-Control", "private, no-store").json(result.rows);
