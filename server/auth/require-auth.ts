@@ -6,7 +6,8 @@ export const requireAuth: RequestHandler = async (req, res, next) => {
   const token = /^Bearer +(\S+)$/i.exec(req.get("Authorization") ?? "")?.[1];
   if (token) {
     try {
-      await verifyAccessToken(token);
+      const { payload } = await verifyAccessToken(token);
+      res.locals.userId = payload.sub;
     } catch (error) {
       if (!(error instanceof errors.JOSEError)) throw error;
       rejectRequest();
