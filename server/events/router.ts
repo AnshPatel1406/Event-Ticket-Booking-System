@@ -2,6 +2,7 @@ import { Router, type RequestHandler } from "express";
 import type { Pool } from "pg";
 import { requireAuth } from "../auth/require-auth.ts";
 import { reserveTickets } from "../bookings/reserve.ts";
+import { addSeats } from "./add-seats.ts";
 
 function validCount(value: unknown): value is number {
   return typeof value === "number" && Number.isInteger(value) && value >= 0 && value <= 2147483647;
@@ -87,6 +88,16 @@ export function createEventsRouter(pool: Pool) {
       }
       throw error;
     }
+  });
+
+  router.post("/:id/add-seats", requireAdmin, async (req, res) => {
+    const seats = req.body?.seats;
+    if (!validCount(seats) || seats === 0) {
+      res.status(400).json({ error: "Seats must be a positive whole number within the event capacity." });
+      return;
+    }
+    const result = await addSeats(pool, req.params.id, seats);
+    res.status(result.status).json(result.body);
   });
 
   router.delete("/:id", requireAdmin, async (req, res) => {
