@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { EventForm } from "./EventForm";
+import { DeleteEvent } from "./DeleteEvent";
 import { useAuthenticatedList } from "./useAuthenticatedList";
 
 import { EventCard, type UpcomingEvent } from "./EventCard";
@@ -32,7 +33,13 @@ export function Dashboard({ token, signOut }: { token: string; signOut: () => vo
       : events.length === 0 ? <p className="notice">No upcoming events yet.</p>
       : <ul className="grid gap-4">{events.map(event => <EventCard key={event.id} event={event}>
           <BookingForm event={event} token={token} signOut={signOut} refresh={refresh} />
-          {canManage && !editor && <button className="quiet mt-3" onClick={() => openEditor(event)}>Edit event</button>}
+          {canManage && !editor && <div className="mt-3 flex flex-wrap gap-4">
+            <button className="quiet" onClick={() => openEditor(event)}>Edit event</button>
+            <DeleteEvent event={event} token={token} signOut={signOut} onDeleted={() => {
+              setNotice(`${event.name} removed from upcoming events.`);
+              refresh();
+            }} />
+          </div>}
         </EventCard>)}</ul>}
   </main>;
 }
