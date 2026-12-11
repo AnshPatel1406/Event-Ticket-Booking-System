@@ -17,9 +17,14 @@ export function createAuthRouter(pool: Pool) {
     const hash = await bcrypt.hash(password, 12);
     const result = await pool.query(
       `INSERT INTO users (email, password_hash) VALUES ($1, $2)
+       ON CONFLICT (email) DO NOTHING
        RETURNING id, email, role`,
       [email.trim().toLowerCase(), hash],
     );
+    if (result.rows.length === 0) {
+      res.status(409).json({ error: "Email already registered." });
+      return;
+    }
     res.status(201).json(result.rows[0]);
   });
 
