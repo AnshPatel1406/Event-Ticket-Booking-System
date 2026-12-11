@@ -40,6 +40,26 @@ const editedDetails = {
   startsAt: "2031-08-01T10:00:00.000Z", priceMinor: 18_000,
 };
 
+it("lets only an admin delete an event while preserving receipts and owner cancellation", async () => {
+  const admin = await loginAs(app, db.pool, "admin");
+  const buyer = await loginAs(app, db.pool, "user");
+  const created = await createEvent(admin, event).expect(201);
+  const path = `/api/events/${created.body.id}`;
+  const booking = await request(app).post(path + "/book").set("Authorization", buyer).send({ tickets: 2 }).expect(201);
+  const history = () => request(app).get("/api/bookings/me").set("Authorization", buyer).expect(200);
+  const before = (await history()).body;
+  await request(app).delete(path).expect(401);
+  await request(app).delete(path).set("Authorization", buyer).expect(403);
+  await request(app).delete(path).set("Authorization", admin).expect(204);
+  await request(app).get("/api/events").set("Authorization", buyer).expect(200, []);
+  await request(app).post(path + "/book").set("Authorization", buyer).send({ tickets: 1 }).expect(409);
+  await request(app).put(path).set("Authorization", admin).send(editedDetails).expect(404);
+  expect((await history()).body).toEqual(before);
+  await request(app).post(`/api/bookings/${booking.body.id}/cancel`).set("Authorization", buyer).expect(200);
+  expect((await history()).body).toEqual([{ ...before[0], status: "cancelled" }]);
+  await request(app).get("/api/events").set("Authorization", buyer).expect(200, []);
+});
+
 it("forbids an anonymous or regular buyer from editing event details", async () => {
   const admin = await loginAs(app, db.pool, "admin");
   const buyer = await loginAs(app, db.pool, "user");

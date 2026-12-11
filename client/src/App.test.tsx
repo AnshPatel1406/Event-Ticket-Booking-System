@@ -68,6 +68,30 @@ it("hides event management controls from a regular user", async () => {
   await screen.findByRole("heading", { name: studioEvent.name });
   expect(screen.queryByRole("button", { name: "Create event" })).toBeNull();
   expect(screen.queryByRole("button", { name: "Edit event" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Delete event" })).toBeNull();
+});
+
+it("lets an admin delete the selected event after confirmation", async () => {
+  sessionStorage.setItem("accessToken", "admin-token");
+  const other = { ...studioEvent, id: "second", name: "Second show" };
+  const headers = { Allow: "GET, HEAD, POST" };
+  const fetchApi = vi.fn()
+    .mockResolvedValueOnce(Response.json([other, studioEvent], { headers }))
+    .mockResolvedValueOnce(new Response(null, { status: 204 }))
+    .mockResolvedValueOnce(Response.json([other], { headers }));
+  vi.stubGlobal("fetch", fetchApi);
+  const user = userEvent.setup();
+  openDashboard();
+  const [, card] = await screen.findAllByRole("listitem");
+  await user.click(within(card).getByRole("button", { name: "Delete event" }));
+  expect(fetchApi).toHaveBeenCalledTimes(1);
+  await user.click(within(card).getByRole("button", { name: "Confirm delete" }));
+  await vi.waitFor(() => expect(screen.queryByRole("heading", { name: studioEvent.name })).toBeNull());
+  expect(screen.getByRole("heading", { name: other.name })).toBeTruthy();
+  const [url, options] = fetchApi.mock.calls[1];
+  expect(url).toBe("/api/events/studio");
+  expect(options.method).toBe("DELETE");
+  expect(new Headers(options.headers).get("Authorization")).toBe("Bearer admin-token");
 });
 
 it("cancels only an upcoming confirmed receipt and shows the restored seats on return", async () => {
