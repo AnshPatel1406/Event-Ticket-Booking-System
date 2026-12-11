@@ -6,6 +6,19 @@ function localStart(instant: string) {
   return new Date(date.getTime() - date.getTimezoneOffset() * 60_000).toISOString().slice(0, -1);
 }
 
+function eventPayload(fields: FormData, event?: UpcomingEvent) {
+  const value = (name: string) => String(fields.get(name));
+  const localTime = new Date(value("startsAt"));
+  // An unchanged local time can refer to two instants during the autumn clock change.
+  const unchangedTime = event && new Date(localStart(event.startsAt)).getTime() === localTime.getTime();
+  return {
+    code: value("code"), name: value("name"), venue: value("venue"), category: value("category"),
+    startsAt: unchangedTime ? event.startsAt : localTime.toISOString(),
+    priceMinor: Math.round(Number(value("price")) * 100),
+    ...(event ? {} : { seatsAvailable: Number(value("seats")) }),
+  };
+}
+
 export function EventForm({ event, token, signOut, close, saved }: {
   event?: UpcomingEvent; token: string; signOut: () => void; close: () => void; saved: () => void;
 }) {
@@ -15,24 +28,13 @@ export function EventForm({ event, token, signOut, close, saved }: {
     e.preventDefault();
     if (busy) return;
     const fields = new FormData(e.currentTarget);
-    const value = (name: string) => String(fields.get(name));
-    const localTime = value("startsAt");
-    const startsAt = new Date(localTime);
-    // Preserve the original instant when editing during a repeated daylight-saving hour.
-    const originalLocal = event && localStart(event.startsAt);
-    const sameTime = originalLocal && new Date(originalLocal).getTime() === startsAt.getTime();
     setBusy(true);
     setError("");
     try {
       const response = await fetch(event ? "/api/events/" + event.id : "/api/events", {
         method: event ? "PUT" : "POST",
         headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
-        body: JSON.stringify({
-          code: value("code"), name: value("name"), venue: value("venue"), category: value("category"),
-          startsAt: sameTime ? event?.startsAt : startsAt.toISOString(),
-          priceMinor: Math.round(Number(value("price")) * 100),
-          ...(event ? {} : { seatsAvailable: Number(value("seats")) }),
-        }),
+        body: JSON.stringify(eventPayload(fields, event)),
       });
       if (response.status === 401) return signOut();
       if (!response.ok) {
