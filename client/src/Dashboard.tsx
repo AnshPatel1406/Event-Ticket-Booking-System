@@ -1,18 +1,38 @@
+import { useState } from "react";
+import { EventForm } from "./EventForm";
 import { useAuthenticatedList } from "./useAuthenticatedList";
 
 import { EventCard, type UpcomingEvent } from "./EventCard";
 import { BookingForm } from "./BookingForm";
 
 export function Dashboard({ token, signOut }: { token: string; signOut: () => void }) {
-  const { items: events, error, refresh } = useAuthenticatedList<UpcomingEvent>("/api/events", token, signOut);
+  const { items: events, headers, error, refresh } = useAuthenticatedList<UpcomingEvent>("/api/events", token, signOut);
+  const canManage = headers?.get("Allow")?.split(/,\s*/).includes("POST");
+  const [editor, setEditor] = useState<UpcomingEvent | "create" | null>(null);
+  const [notice, setNotice] = useState("");
+  function openEditor(target: UpcomingEvent | "create") {
+    setNotice("");
+    setEditor(target);
+  }
 
   return <main className="dashboard">
     <h1>Upcoming events</h1>
+    {canManage && <div className="mb-5">
+      {editor ? <EventForm key={editor === "create" ? "create" : editor.id}
+        event={editor === "create" ? undefined : editor} token={token} signOut={signOut}
+        close={() => setEditor(null)} saved={() => {
+          setNotice(editor === "create" ? "Event created." : "Event updated.");
+          setEditor(null);
+          refresh();
+        }} /> : <button className="primary" onClick={() => openEditor("create")}>Create event</button>}
+      {notice && <p role="status">{notice}</p>}
+    </div>}
     {error ? <div className="notice" role="alert">Could not load events. <button className="quiet" onClick={refresh}>Try again</button></div>
       : events === null ? <p className="notice" role="status">Loading events…</p>
       : events.length === 0 ? <p className="notice">No upcoming events yet.</p>
       : <ul className="grid gap-4">{events.map(event => <EventCard key={event.id} event={event}>
           <BookingForm event={event} token={token} signOut={signOut} refresh={refresh} />
+          {canManage && !editor && <button className="quiet mt-3" onClick={() => openEditor(event)}>Edit event</button>}
         </EventCard>)}</ul>}
   </main>;
 }

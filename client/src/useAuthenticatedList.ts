@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 
 export function useAuthenticatedList<T>(path: string, token: string, signOut: () => void) {
   const [items, setItems] = useState<T[] | null>(null);
+  const [headers, setHeaders] = useState<Headers | null>(null);
   const [error, setError] = useState(false);
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
@@ -17,7 +18,10 @@ export function useAuthenticatedList<T>(path: string, token: string, signOut: ()
         if (!response.ok) throw new Error();
         const data = await response.json();
         if (!Array.isArray(data)) throw new Error();
-        if (!controller.signal.aborted) setItems(data);
+        if (!controller.signal.aborted) {
+          setItems(data);
+          setHeaders(response.headers);
+        }
       } catch {
         if (!controller.signal.aborted) setError(true);
       }
@@ -26,5 +30,5 @@ export function useAuthenticatedList<T>(path: string, token: string, signOut: ()
     return () => controller.abort();
   }, [path, token, signOut, attempt]);
 
-  return { items, error, refresh: () => setAttempt(value => value + 1) };
+  return { items, headers, error, refresh: () => setAttempt(value => value + 1) };
 }
