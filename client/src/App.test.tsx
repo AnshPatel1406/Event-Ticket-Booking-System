@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { act, cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, expect, it, vi } from "vitest";
@@ -7,6 +7,7 @@ import { App } from "./App";
 
 afterEach(() => {
   cleanup();
+  vi.useRealTimers();
   sessionStorage.clear();
   vi.unstubAllGlobals();
 });
@@ -14,6 +15,53 @@ afterEach(() => {
 function openDashboard() {
   render(<MemoryRouter initialEntries={["/dashboard"]}><App /></MemoryRouter>);
 }
+
+it("cancels only an upcoming confirmed receipt and shows the restored seats on return", async () => {
+  sessionStorage.setItem("accessToken", "buyer-token");
+  const startsAt = new Date(Date.now() + 86_400_000).toISOString();
+  const event = { id: "jazz", name: "Jazz Night", startsAt, venue: "Town Hall", category: "Concert",
+    priceMinor: 12525, seatsAvailable: 3, code: "JAZZ" };
+  const receipt = { id: "owned", eventName: event.name, tickets: 2, totalMinor: "25050", status: "confirmed", startsAt };
+  const fetchApi = vi.fn()
+    .mockResolvedValueOnce(Response.json([event]))
+    .mockResolvedValueOnce(Response.json([receipt, { ...receipt, id: "past", startsAt: new Date(0).toISOString() },
+      { ...receipt, id: "previous", status: "cancelled" }]))
+    .mockResolvedValueOnce(Response.json({ id: receipt.id, status: "cancelled" }))
+    .mockResolvedValueOnce(Response.json([{ ...event, seatsAvailable: 5 }]));
+  vi.stubGlobal("fetch", fetchApi);
+  const user = userEvent.setup();
+  openDashboard();
+  await screen.findByText("3 seats available");
+  await user.click(screen.getByRole("link", { name: "My Bookings" }));
+  const [eligible] = await screen.findAllByRole("listitem");
+  expect(screen.getAllByRole("button", { name: "Cancel" })).toHaveLength(1);
+  await user.click(within(eligible).getByRole("button", { name: "Cancel" }));
+  expect(await within(eligible).findByText("Cancelled")).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Cancel" })).toBeNull();
+  const [url, options] = fetchApi.mock.calls[2];
+  expect(url).toBe("/api/bookings/owned/cancel");
+  expect(options.method).toBe("POST");
+  expect(new Headers(options.headers).get("Authorization")).toBe("Bearer buyer-token");
+  await user.click(screen.getByRole("link", { name: "Upcoming events" }));
+  expect(await screen.findByText("5 seats available")).toBeTruthy();
+  expect(fetchApi.mock.calls[3][0]).toBe("/api/events");
+});
+
+it("removes Cancel at the start instant while the receipt stays open", async () => {
+  vi.useFakeTimers();
+  sessionStorage.setItem("accessToken", "buyer-token");
+  const startsAt = new Date(Date.now() + 1000).toISOString();
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json([
+    { id: "soon", eventName: "Matinee", tickets: 1, totalMinor: "100", status: "confirmed", startsAt },
+  ])));
+  await act(async () => {
+    render(<MemoryRouter initialEntries={["/my-bookings"]}><App /></MemoryRouter>);
+  });
+  expect(screen.getByRole("button", { name: "Cancel" })).toBeTruthy();
+  await act(() => vi.advanceTimersByTimeAsync(1000));
+  expect(screen.queryByRole("button", { name: "Cancel" })).toBeNull();
+  expect(screen.getByText("Confirmed")).toBeTruthy();
+});
 
 it("opens the signed-in buyer's receipts from the dashboard", async () => {
   sessionStorage.setItem("accessToken", "buyer-token");
