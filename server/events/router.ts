@@ -1,6 +1,6 @@
 import { Router } from "express";
 import type { Pool } from "pg";
-import { requireAuth } from "../auth/require-auth.js";
+import { requireAuth } from "../auth/require-auth.ts";
 
 export function createEventsRouter(pool: Pool) {
   const router = Router();

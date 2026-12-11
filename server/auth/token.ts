@@ -1,6 +1,6 @@
 import { jwtVerify, SignJWT } from "jose";
 
-function signingKey() {
+export function signingKey() {
   const secret = new TextEncoder().encode(process.env.JWT_SECRET);
   if (secret.byteLength < 32) throw new Error("JWT_SECRET must contain at least 32 bytes.");
   return secret;

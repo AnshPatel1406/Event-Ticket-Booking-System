@@ -1,6 +1,6 @@
 import bcrypt from "bcryptjs";
 import { Router } from "express";
-import { issueAccessToken } from "./token.js";
+import { issueAccessToken } from "./token.ts";
 import type { Pool } from "pg";
 
 const invalidCredentials = { error: "Invalid email or password." };

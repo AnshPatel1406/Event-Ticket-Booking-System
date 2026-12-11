@@ -1,6 +1,6 @@
 import type { RequestHandler } from "express";
 import { errors } from "jose";
-import { verifyAccessToken } from "./token.js";
+import { verifyAccessToken } from "./token.ts";
 
 export const requireAuth: RequestHandler = async (req, res, next) => {
   const token = /^Bearer +(\S+)$/i.exec(req.get("Authorization") ?? "")?.[1];

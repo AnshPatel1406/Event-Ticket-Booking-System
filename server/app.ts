@@ -1,7 +1,7 @@
 import express from "express";
-import { createEventsRouter } from "./events/router.js";
+import { createEventsRouter } from "./events/router.ts";
 import type { Pool } from "pg";
-import { createAuthRouter } from "./auth/router.js";
+import { createAuthRouter } from "./auth/router.ts";
 
 export function createApp(pool: Pool) {
   const app = express();
