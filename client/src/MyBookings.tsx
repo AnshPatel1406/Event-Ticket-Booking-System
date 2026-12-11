@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useAuthenticatedList } from "./useAuthenticatedList";
 
 type Receipt = {
   id: string;
@@ -15,34 +15,11 @@ function purchaseTotal(minor: string) {
 }
 
 export function MyBookings({ token, signOut }: { token: string; signOut: () => void }) {
-  const [receipts, setReceipts] = useState<Receipt[] | null>(null);
-  const [error, setError] = useState(false);
-  const [attempt, setAttempt] = useState(0);
-  useEffect(() => {
-    const controller = new AbortController();
-    async function load() {
-      setError(false);
-      try {
-        const response = await fetch("/api/bookings/me", {
-          headers: { Authorization: "Bearer " + token }, signal: controller.signal,
-        });
-        if (controller.signal.aborted) return;
-        if (response.status === 401) return signOut();
-        if (!response.ok) throw new Error();
-        const data = await response.json();
-        if (!Array.isArray(data)) throw new Error();
-        if (!controller.signal.aborted) setReceipts(data);
-      } catch {
-        if (!controller.signal.aborted) setError(true);
-      }
-    }
-    void load();
-    return () => controller.abort();
-  }, [token, signOut, attempt]);
+  const { items: receipts, error, refresh } = useAuthenticatedList<Receipt>("/api/bookings/me", token, signOut);
 
   return <main className="dashboard">
     <h1>My Bookings</h1>
-    {error ? <div className="notice" role="alert">Could not load bookings. <button className="quiet" onClick={() => setAttempt(value => value + 1)}>Try again</button></div>
+    {error ? <div className="notice" role="alert">Could not load bookings. <button className="quiet" onClick={refresh}>Try again</button></div>
       : receipts === null ? <p className="notice" role="status">Loading bookings…</p>
       : receipts.length === 0 ? <p className="notice">You have no bookings yet.</p>
       : <ul className="grid gap-4">{receipts.map(receipt => <li key={receipt.id}
