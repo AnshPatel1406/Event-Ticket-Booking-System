@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from "react";
 import type { UpcomingEvent } from "./EventCard";
+import { useBeforeStart } from "./useBeforeStart";
 
 type BookingFormProps = {
   event: UpcomingEvent;
@@ -9,6 +10,8 @@ type BookingFormProps = {
 };
 
 export function BookingForm({ event, token, signOut, refresh }: BookingFormProps) {
+  const start = Date.parse(event.startsAt);
+  const beforeStart = useBeforeStart(start, true);
   const [quantity, setQuantity] = useState("1");
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
@@ -16,7 +19,7 @@ export function BookingForm({ event, token, signOut, refresh }: BookingFormProps
 
   async function book(submit: FormEvent<HTMLFormElement>) {
     submit.preventDefault();
-    if (pending) return;
+    if (pending || Date.now() >= start) return;
     setPending(true);
     setError("");
     setConfirmation("");
@@ -45,7 +48,8 @@ export function BookingForm({ event, token, signOut, refresh }: BookingFormProps
   }
 
   return <>
-    {event.seatsAvailable > 0 && <form onSubmit={book} aria-label={`Book ${event.name}`}
+    {!beforeStart && <p role="status">Booking closed. This event has started.</p>}
+    {beforeStart && event.seatsAvailable > 0 && <form onSubmit={book} aria-label={`Book ${event.name}`}
       className="mt-3 flex flex-wrap items-end gap-2">
       <label>Tickets<input className="w-20" type="number" required min={1} max={event.seatsAvailable}
         value={quantity} disabled={pending} onChange={e => setQuantity(e.target.value)} /></label>
