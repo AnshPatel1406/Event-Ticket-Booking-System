@@ -103,3 +103,53 @@ it("reserves two seats and saves a confirmed booking at the event price", async 
     status: "confirmed",
   });
 });
+
+it("awards the last seat to exactly one of two concurrent buyers", async () => {
+  const admin = await loginAs(app, db.pool, "admin");
+  const created = await createEvent(admin, {
+    ...event,
+    startsAt: new Date(Date.now() + 86_400_000).toISOString(),
+    seatsAvailable: 1,
+  }).expect(201);
+  const eventId = created.body.id;
+  const emails = ["first@example.test", "second@example.test"];
+  const buyers = await Promise.all(emails.map(email => loginAs(app, db.pool, "user", email)));
+
+  // Hold the last seat until both statements have started and are waiting to update it.
+  const gate = await db.pool.connect();
+  let requests;
+  try {
+    await gate.query("BEGIN");
+    await gate.query("SELECT id FROM events WHERE id = $1 FOR UPDATE", [eventId]);
+    requests = Promise.all(buyers.map(token => request(app)
+      .post(`/api/events/${eventId}/book`).set("Authorization", token).send({ tickets: 1 })));
+    await vi.waitFor(async () => {
+      const waiting = await gate.query(
+        `SELECT DISTINCT pid FROM pg_locks
+         WHERE relation = 'events'::regclass AND mode = 'RowExclusiveLock'
+           AND granted AND cardinality(pg_blocking_pids(pid)) > 0`,
+      );
+      expect(waiting.rows).toHaveLength(2);
+    }, { timeout: 3000 });
+  } finally {
+    await gate.query("ROLLBACK");
+    gate.release();
+  }
+
+  const responses = await requests;
+  expect(responses.map(response => response.status).sort()).toEqual([201, 409]);
+  const winner = responses.findIndex(response => response.status === 201);
+  const inventory = await db.pool.query("SELECT seats_available FROM events WHERE id = $1", [eventId]);
+  expect(inventory.rows).toEqual([{ seats_available: 0 }]);
+  const saved = await db.pool.query(
+    `SELECT b.id, b.event_id, b.tickets, b.status, u.email
+     FROM bookings b JOIN users u ON u.id = b.user_id`,
+  );
+  expect(saved.rows).toEqual([{
+    id: responses[winner].body.id,
+    event_id: eventId,
+    tickets: 1,
+    status: "confirmed",
+    email: emails[winner],
+  }]);
+}, 15_000);
