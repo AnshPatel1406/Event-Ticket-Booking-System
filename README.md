@@ -17,6 +17,12 @@ npm start
 
 The API listens at `http://127.0.0.1:3000`. Stop the server with Ctrl+C. On later runs, start the database, apply pending migrations and run `npm start`.
 
+## Run the React frontend
+
+With the API running, open a second terminal in the repository root and run `npm run dev:web`. Open the local URL printed by Vite (normally `http://127.0.0.1:5173`). The development server forwards `/api` requests to Express.
+
+Use **Create account**, then sign in to open the upcoming-events dashboard. The current tab keeps its login token in session storage across reloads. Sign out to clear it. Event times use the browser's timezone and prices are displayed in INR. Run `npm run build:web` to produce the frontend bundle in `dist/client`.
+
 ## Sign in as the demo admin
 
 Open the local `.env` file and use `DEMO_ADMIN_EMAIL` and `DEMO_ADMIN_PASSWORD` as the `email` and `password` fields of a JSON request to `POST /api/auth/login`. A successful response contains a `token`. Set the HTTP header `Authorization: Bearer <token>` on `GET /api/events` or the admin-only `POST /api/events`.
