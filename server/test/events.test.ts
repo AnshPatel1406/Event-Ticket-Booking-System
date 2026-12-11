@@ -112,3 +112,51 @@ it("reserves two seats and saves a confirmed booking at the event price", async 
     status: "confirmed",
   });
 });
+
+async function attemptBooking(body: object, seatsAvailable = 5, past = false) {
+  const admin = await loginAs("admin");
+  const day = 24 * 60 * 60 * 1000;
+  const created = await createEvent(admin, {
+    ...event,
+    seatsAvailable,
+    startsAt: new Date(Date.now() + (past ? -day : day)).toISOString(),
+  }).expect(201);
+  const eventId = created.body.id;
+  const buyer = await loginAs("user");
+  const response = await request(app).post(`/api/events/${eventId}/book`)
+    .set("Authorization", buyer)
+    .send(body);
+
+  const inventory = await db.pool.query("SELECT seats_available FROM events WHERE id = $1", [eventId]);
+  expect(inventory.rows).toEqual([{ seats_available: seatsAvailable }]);
+  const bookings = await db.pool.query("SELECT id FROM bookings");
+  expect(bookings.rows).toHaveLength(0);
+  return response;
+}
+
+it.each([
+  ["missing", {}],
+  ["zero", { tickets: 0 }],
+  ["negative", { tickets: -1 }],
+  ["fractional", { tickets: 1.5 }],
+  ["numeric string", { tickets: "2" }],
+  ["null", { tickets: null }],
+  ["boolean", { tickets: true }],
+  ["out-of-range", { tickets: 2_147_483_648 }],
+] as const)("rejects a %s ticket quantity without changing inventory", async (_, body) => {
+  const response = await attemptBooking(body);
+  expect(response.status).toBe(400);
+  expect(response.body.error).toMatch(/positive whole number/i);
+});
+
+it.each([5, 0])("rejects requests exceeding the %i available seats", async seats => {
+  const response = await attemptBooking({ tickets: seats + 1 }, seats);
+  expect(response.status).toBe(409);
+  expect(response.body).toEqual({ error: "Not enough seats available." });
+});
+
+it("rejects a past event even when enough seats remain", async () => {
+  const response = await attemptBooking({ tickets: 2 }, 5, true);
+  expect(response.status).toBe(409);
+  expect(response.body).toEqual({ error: "This event has already started." });
+});
