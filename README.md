@@ -41,3 +41,7 @@ npm test
 npm run typecheck
 npm run db:test:down
 ```
+
+## Continuous integration
+
+On pushes and pull requests, [CI](https://github.com/AnshPatel1406/Event-Ticket-Booking-System/actions/workflows/ci.yml) starts a fresh Ubuntu runner with Node.js 24 and PostgreSQL 17. After PostgreSQL is healthy, the job installs dependencies from the lockfile, runs the frontend and database integration tests, typechecks the API and client, and builds the frontend. The integration tests apply the SQL migrations inside isolated schemas on the service database.
