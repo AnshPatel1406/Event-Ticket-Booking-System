@@ -3,6 +3,8 @@ import { Router } from "express";
 import { issueAccessToken } from "./token.js";
 import type { Pool } from "pg";
 
+const invalidCredentials = { error: "Invalid email or password." };
+
 export function createAuthRouter(pool: Pool) {
   const router = Router();
 
@@ -32,7 +34,7 @@ export function createAuthRouter(pool: Pool) {
   router.post("/login", async (req, res) => {
     const { email, password } = req.body ?? {};
     if (typeof email !== "string" || typeof password !== "string" || bcrypt.truncates(password)) {
-      res.status(401).json({ error: "Invalid email or password." });
+      res.status(401).json(invalidCredentials);
       return;
     }
     const result = await pool.query("SELECT id, password_hash FROM users WHERE email = $1", [
@@ -40,7 +42,7 @@ export function createAuthRouter(pool: Pool) {
     ]);
     const user = result.rows[0];
     if (!user || !(await bcrypt.compare(password, user.password_hash))) {
-      res.status(401).json({ error: "Invalid email or password." });
+      res.status(401).json(invalidCredentials);
       return;
     }
     const token = await issueAccessToken(user.id);
