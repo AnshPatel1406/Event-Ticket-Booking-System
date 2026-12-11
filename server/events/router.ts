@@ -8,6 +8,10 @@ function validCount(value: unknown): value is number {
   return typeof value === "number" && Number.isInteger(value) && value >= 0 && value <= 2147483647;
 }
 
+function positiveQuantity(value: unknown): value is number {
+  return validCount(value) && value > 0;
+}
+
 function eventDetails(body: Record<string, unknown> | null | undefined) {
   const { code, name, venue, category, startsAt, priceMinor } = body ?? {};
   if (typeof code !== "string" || !code.trim() || typeof name !== "string" || !name.trim()
@@ -92,7 +96,7 @@ export function createEventsRouter(pool: Pool) {
 
   router.post("/:id/add-seats", requireAdmin, async (req, res) => {
     const seats = req.body?.seats;
-    if (!validCount(seats) || seats === 0) {
+    if (!positiveQuantity(seats)) {
       res.status(400).json({ error: "Seats must be a positive whole number within the event capacity." });
       return;
     }
@@ -115,7 +119,7 @@ export function createEventsRouter(pool: Pool) {
 
   router.post("/:id/book", async (req, res) => {
     const tickets = req.body?.tickets;
-    if (!Number.isInteger(tickets) || tickets < 1 || tickets > 2_147_483_647) {
+    if (!positiveQuantity(tickets)) {
       res.status(400).json({ error: "Tickets must be a positive whole number within the event capacity." });
       return;
     }
