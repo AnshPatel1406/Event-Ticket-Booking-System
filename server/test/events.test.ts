@@ -1,4 +1,4 @@
-import { randomBytes, randomUUID } from "node:crypto";
+import { randomBytes } from "node:crypto";
 import request from "supertest";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { createApp } from "../app.js";
@@ -23,7 +23,7 @@ afterEach(async () => {
 });
 
 async function loginAs(role: "user" | "admin") {
-  const credentials = { email: `${role}-${randomUUID()}@example.test`, password: "event-creation-password" };
+  const credentials = { email: `${role}@example.test`, password: "event-test-password" };
   const user = await request(app).post("/api/auth/register").send(credentials).expect(201);
   if (role === "admin") {
     await db.pool.query("UPDATE users SET role = 'admin' WHERE id = $1", [user.body.id]);
