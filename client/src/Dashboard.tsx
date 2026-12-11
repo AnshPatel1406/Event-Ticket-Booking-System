@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { EventForm } from "./EventForm";
 import { DeleteEvent } from "./DeleteEvent";
+import { AddSeatsForm } from "./AddSeatsForm";
 import { useAuthenticatedList } from "./useAuthenticatedList";
 
 import { EventCard, type UpcomingEvent } from "./EventCard";
@@ -38,6 +39,8 @@ export function Dashboard({ token, signOut }: { token: string; signOut: () => vo
       : <ul className="grid gap-4">{events.map(event => <EventCard key={event.id} event={event}>
           <BookingForm event={event} token={token} signOut={signOut} refresh={refresh} />
           {canManage && !editor && <div className="mt-3 flex flex-wrap gap-4">
+            <AddSeatsForm event={event} token={token} signOut={signOut}
+              onAdded={() => eventListChanged(`Seats added to ${event.name}.`)} />
             <button className="quiet" onClick={() => openEditor(event)}>Edit event</button>
             <DeleteEvent event={event} token={token} signOut={signOut}
               onDeleted={() => eventListChanged(`${event.name} removed from upcoming events.`)} />
