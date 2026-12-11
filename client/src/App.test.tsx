@@ -19,6 +19,30 @@ function openDashboard() {
 const studioEvent = { id: "studio", code: "STUDIO", name: "Studio concert", category: "Music",
   venue: "City Hall", startsAt: new Date(2031, 5, 8, 19).toISOString(), priceMinor: 12550, seatsAvailable: 12 };
 
+it("applies combined dashboard search filters and clears them", async () => {
+  sessionStorage.setItem("accessToken", "buyer");
+  const api = vi.fn().mockResolvedValueOnce(Response.json([studioEvent]))
+    .mockResolvedValueOnce(Response.json([])).mockResolvedValueOnce(Response.json([studioEvent]));
+  vi.stubGlobal("fetch", api);
+  const user = userEvent.setup();
+  openDashboard();
+  await screen.findByText(studioEvent.name);
+  for (const [label, value] of Object.entries({
+    "Event name": "Jazz", "Filter by venue": "Hall", "Filter by category": "Music",
+    "From date": "2031-06-08", "Through date": "2031-06-08", "Minimum price (₹)": "0", "Maximum price (₹)": "12.34",
+  })) fireEvent.change(screen.getByLabelText(label), { target: { value } });
+  await user.click(screen.getByRole("button", { name: "Search events" }));
+  await screen.findByText("No upcoming events match your filters.");
+  const url = new URL(api.mock.calls[1][0], "http://localhost");
+  expect(url.pathname).toBe("/api/events/search");
+  expect(Object.fromEntries(url.searchParams)).toEqual({ name: "Jazz", venue: "Hall", category: "Music",
+    from: new Date(2031, 5, 8).toISOString(), until: new Date(2031, 5, 9).toISOString(),
+    minPriceMinor: "0", maxPriceMinor: "1234" });
+  await user.click(screen.getByRole("button", { name: "Clear filters" }));
+  await screen.findByText(studioEvent.name);
+  expect(api.mock.calls[2][0]).toBe("/api/events");
+});
+
 it("lets an admin create and edit an event on the dashboard", async () => {
   sessionStorage.setItem("accessToken", "admin-token");
   const adminList = (items: typeof studioEvent[]) => Response.json(items, { headers: { Allow: "GET, HEAD, POST" } });

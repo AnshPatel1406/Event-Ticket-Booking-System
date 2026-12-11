@@ -40,6 +40,35 @@ const editedDetails = {
   startsAt: "2031-08-01T10:00:00.000Z", priceMinor: 18_000,
 };
 
+it("combines event search filters and enforces date and price boundaries", async () => {
+  const admin = await loginAs(app, db.pool, "admin");
+  const buyer = await loginAs(app, db.pool, "user");
+  const from = "2032-03-04T00:00:00.000Z";
+  const until = "2032-03-06T00:00:00.000Z";
+  const base = { ...event, startsAt: from, priceMinor: 100 };
+  const cases = [
+    { code: "LOW" }, { code: "HIGH", startsAt: "2032-03-05T23:59:59.999Z", priceMinor: 200 },
+    { code: "EARLY", startsAt: "2032-03-03T23:59:59.999Z" }, { code: "LATE", startsAt: until },
+    { code: "CHEAP", priceMinor: 99 }, { code: "COSTLY", priceMinor: 201 },
+    { code: "NAME", name: "Other" }, { code: "VENUE", venue: "Park" }, { code: "CATEGORY", category: "Film" },
+    { code: "ARCHIVED" }, { code: "PAST", startsAt: "2000-01-01T00:00:00Z" },
+  ];
+  for (const item of cases) {
+    const created = await createEvent(admin, { ...base, ...item }).expect(201);
+    if (item.code === "ARCHIVED") await request(app).delete("/api/events/" + created.body.id).set("Authorization", admin).expect(204);
+  }
+  const search = () => request(app).get("/api/events/search").set("Authorization", buyer);
+  const text = { name: "EVEN", venue: "hall", category: "CONCERT" };
+  const results = await search().query({ ...text, from, until, minPriceMinor: 100, maxPriceMinor: 200 }).expect(200);
+  expect(results.body.map((item: typeof event) => item.code)).toEqual(["LOW", "HIGH"]);
+  const exact = await search().query({ ...text, minPriceMinor: 100, maxPriceMinor: 100 }).expect(200);
+  expect(exact.body.map((item: typeof event) => item.code)).toEqual(["EARLY", "LOW", "LATE"]);
+  for (const invalid of [{ from: until, until: from }, { minPriceMinor: 201, maxPriceMinor: 200 },
+    { from: "invalid" }, { minPriceMinor: "-1" }]) {
+    await search().query(invalid).expect(400);
+  }
+});
+
 it("allows only an admin to add seats and reopens a sold-out event for booking", async () => {
   const admin = await loginAs(app, db.pool, "admin");
   const buyer = await loginAs(app, db.pool, "user");
