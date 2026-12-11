@@ -1,4 +1,5 @@
 import { randomBytes } from "node:crypto";
+import type { ErrorRequestHandler } from "express";
 import request from "supertest";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { createApp } from "../app.js";
@@ -163,3 +164,45 @@ it("awards the last seat to exactly one of two concurrent buyers", async () => {
     email: emails[winner],
   }]);
 }, 15_000);
+
+it("rolls back the seat deduction when the booking insert fails", async () => {
+  const admin = await loginAs(app, db.pool, "admin");
+  const created = await createEvent(admin, {
+    ...event,
+    startsAt: new Date(Date.now() + 86_400_000).toISOString(),
+    seatsAvailable: 5,
+  }).expect(201);
+  const eventId = created.body.id;
+  const buyer = await loginAs(app, db.pool, "user");
+
+  await db.pool.query(`
+    CREATE FUNCTION fail_booking_insert() RETURNS trigger LANGUAGE plpgsql AS $$
+    DECLARE remaining integer;
+    BEGIN
+      SELECT seats_available INTO STRICT remaining FROM events WHERE id = NEW.event_id;
+      RAISE EXCEPTION 'Forced booking failure with % seats remaining', remaining;
+    END;
+    $$;
+    CREATE TRIGGER reject_booking BEFORE INSERT ON bookings
+      FOR EACH ROW EXECUTE FUNCTION fail_booking_insert();
+  `);
+  let insertError: unknown;
+  const captureError: ErrorRequestHandler = (error, _req, res, _next) => {
+    insertError = error;
+    res.sendStatus(500);
+  };
+  app.use(captureError);
+
+  await request(app).post(`/api/events/${eventId}/book`)
+    .set("Authorization", buyer)
+    .send({ tickets: 2 })
+    .expect(500);
+  expect(insertError).toMatchObject({
+    code: "P0001",
+    message: "Forced booking failure with 3 seats remaining",
+  });
+  const inventory = await db.pool.query("SELECT seats_available FROM events WHERE id = $1", [eventId]);
+  expect(inventory.rows).toEqual([{ seats_available: 5 }]);
+  const saved = await db.pool.query("SELECT id FROM bookings");
+  expect(saved.rows).toHaveLength(0);
+});
