@@ -28,6 +28,54 @@ function createEvent(authorization: string, body: typeof event) {
   return request(app).post("/api/events").set("Authorization", authorization).send(body);
 }
 
+const editedDetails = {
+  code: "MATINEE", name: "Afternoon concert", venue: "Studio", category: "music",
+  startsAt: "2031-08-01T10:00:00.000Z", priceMinor: 18_000,
+};
+
+it("forbids an anonymous or regular buyer from editing event details", async () => {
+  const admin = await loginAs(app, db.pool, "admin");
+  const buyer = await loginAs(app, db.pool, "user");
+  const created = await createEvent(admin, event).expect(201);
+  const path = `/api/events/${created.body.id}`;
+  await request(app).put(path).send(editedDetails).expect(401);
+  await request(app).put(path).set("Authorization", buyer).send(editedDetails).expect(403);
+  await request(app).get("/api/events").set("Authorization", buyer)
+    .expect(200, [{ id: created.body.id, ...event }]);
+});
+
+it("rejects an edit to a duplicate code and leaves both events intact", async () => {
+  const admin = await loginAs(app, db.pool, "admin");
+  const first = await createEvent(admin, event).expect(201);
+  const secondEvent = { ...event, code: "SECOND" };
+  const second = await createEvent(admin, secondEvent).expect(201);
+  await request(app).put(`/api/events/${second.body.id}`).set("Authorization", admin)
+    .send({ ...editedDetails, code: event.code }).expect(409, { error: "Event code already exists." });
+  const list = await request(app).get("/api/events").set("Authorization", admin).expect(200);
+  expect(list.body).toHaveLength(2);
+  expect(list.body).toEqual(expect.arrayContaining([
+    { ...event, id: first.body.id }, { ...secondEvent, id: second.body.id },
+  ]));
+});
+
+it("allows an admin edit and preserves receipts purchased before the price change", async () => {
+  const admin = await loginAs(app, db.pool, "admin");
+  const buyer = await loginAs(app, db.pool, "user");
+  const created = await createEvent(admin, event).expect(201);
+  const path = `/api/events/${created.body.id}`;
+  const bookTwo = () => request(app).post(path + "/book").set("Authorization", buyer).send({ tickets: 2 }).expect(201);
+  const first = await bookTwo();
+  await request(app).put(path).set("Authorization", admin).send(editedDetails).expect(200);
+  await request(app).get("/api/events").set("Authorization", buyer)
+    .expect(200, [{ id: created.body.id, ...editedDetails, seatsAvailable: event.seatsAvailable - 2 }]);
+  const second = await bookTwo();
+  const history = await request(app).get("/api/bookings/me").set("Authorization", buyer).expect(200);
+  expect(history.body).toEqual(expect.arrayContaining([
+    expect.objectContaining({ id: first.body.id, unitPriceMinor: 12500, totalMinor: "25000" }),
+    expect.objectContaining({ id: second.body.id, unitPriceMinor: 18000, totalMinor: "36000" }),
+  ]));
+});
+
 it("forbids a regular user from creating an event", async () => {
   const body = { ...event, code: "DENIED-01" };
   await createEvent(await loginAs(app, db.pool, "user"), body).expect(403);
