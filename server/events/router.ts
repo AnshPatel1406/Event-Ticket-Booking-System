@@ -20,9 +20,12 @@ function eventDetails(body: Record<string, unknown> | null | undefined) {
 export function createEventsRouter(pool: Pool) {
   const router = Router();
   router.use(requireAuth);
+  async function isAdmin(userId: string) {
+    const account = await pool.query("SELECT role FROM users WHERE id = $1", [userId]);
+    return account.rows[0]?.role === "admin";
+  }
   const requireAdmin: RequestHandler = async (_req, res, next) => {
-    const account = await pool.query("SELECT role FROM users WHERE id = $1", [res.locals.userId]);
-    if (account.rows[0]?.role !== "admin") {
+    if (!(await isAdmin(res.locals.userId))) {
       res.status(403).json({ error: "Admin access required." });
       return;
     }
@@ -37,7 +40,8 @@ export function createEventsRouter(pool: Pool) {
        WHERE starts_at > CURRENT_TIMESTAMP
        ORDER BY starts_at, id`,
     );
-    res.json(result.rows);
+    res.set("Allow", await isAdmin(res.locals.userId) ? "GET, HEAD, POST" : "GET, HEAD");
+    res.set("Cache-Control", "private, no-store").json(result.rows);
   });
   router.post("/", requireAdmin, async (req, res) => {
     const details = eventDetails(req.body);
