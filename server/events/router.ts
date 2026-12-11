@@ -1,4 +1,4 @@
-import { Router } from "express";
+import { Router, type RequestHandler } from "express";
 import type { Pool } from "pg";
 import { requireAuth } from "../auth/require-auth.ts";
 import { reserveTickets } from "../bookings/reserve.ts";
@@ -20,6 +20,14 @@ function eventDetails(body: Record<string, unknown> | null | undefined) {
 export function createEventsRouter(pool: Pool) {
   const router = Router();
   router.use(requireAuth);
+  const requireAdmin: RequestHandler = async (_req, res, next) => {
+    const account = await pool.query("SELECT role FROM users WHERE id = $1", [res.locals.userId]);
+    if (account.rows[0]?.role !== "admin") {
+      res.status(403).json({ error: "Admin access required." });
+      return;
+    }
+    next();
+  };
 
   router.get("/", async (_req, res) => {
     const result = await pool.query(
@@ -31,12 +39,7 @@ export function createEventsRouter(pool: Pool) {
     );
     res.json(result.rows);
   });
-  router.post("/", async (req, res) => {
-    const account = await pool.query("SELECT role FROM users WHERE id = $1", [res.locals.userId]);
-    if (account.rows[0]?.role !== "admin") {
-      res.status(403).json({ error: "Admin access required." });
-      return;
-    }
+  router.post("/", requireAdmin, async (req, res) => {
     const details = eventDetails(req.body);
     const seatsAvailable = req.body?.seatsAvailable;
     if (!details || !validCount(seatsAvailable)) {
@@ -55,12 +58,7 @@ export function createEventsRouter(pool: Pool) {
     res.status(201).json(result.rows[0]);
   });
 
-  router.put("/:id", async (req, res) => {
-    const account = await pool.query("SELECT role FROM users WHERE id = $1", [res.locals.userId]);
-    if (account.rows[0]?.role !== "admin") {
-      res.status(403).json({ error: "Admin access required." });
-      return;
-    }
+  router.put("/:id", requireAdmin, async (req, res) => {
     const details = eventDetails(req.body);
     if (!details) {
       res.status(400).json({ error: "Invalid event details." });
