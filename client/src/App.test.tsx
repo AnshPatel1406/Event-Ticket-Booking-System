@@ -19,6 +19,34 @@ function openDashboard() {
 const studioEvent = { id: "studio", code: "STUDIO", name: "Studio concert", category: "Music",
   venue: "City Hall", startsAt: new Date(2031, 5, 8, 19).toISOString(), priceMinor: 12550, seatsAvailable: 12 };
 
+it("closes booking at the start instant on an open dashboard", async () => {
+  vi.useFakeTimers();
+  sessionStorage.setItem("accessToken", "buyer");
+  const api = vi.fn().mockResolvedValue(Response.json([{ ...studioEvent, startsAt: new Date(Date.now() + 1000) }]));
+  vi.stubGlobal("fetch", api);
+  await act(async () => openDashboard());
+  expect(screen.getByRole("button", { name: "Book tickets" })).toBeTruthy();
+  await act(() => vi.advanceTimersByTimeAsync(1000));
+  expect(screen.queryByRole("button", { name: "Book tickets" })).toBeNull();
+  expect(screen.getByText("Booking closed. This event has started.")).toBeTruthy();
+  expect(api).toHaveBeenCalledTimes(1);
+});
+
+it("shows the conflict and sold-out state when another buyer takes the last seat", async () => {
+  sessionStorage.setItem("accessToken", "buyer");
+  const api = vi.fn().mockResolvedValueOnce(Response.json([{ ...studioEvent, seatsAvailable: 1 }]))
+    .mockResolvedValueOnce(Response.json({ error: "Not enough seats available." }, { status: 409 }))
+    .mockResolvedValueOnce(Response.json([{ ...studioEvent, seatsAvailable: 0 }]));
+  vi.stubGlobal("fetch", api);
+  openDashboard();
+  await screen.findByText("1 seat available");
+  await userEvent.setup().click(screen.getByRole("button", { name: "Book tickets" }));
+  await screen.findByText("Sold out");
+  expect(screen.getByRole("alert").textContent).toBe("Not enough seats available.");
+  expect(screen.queryByRole("button", { name: "Book tickets" })).toBeNull();
+  expect(screen.queryByText(/Booked 1 ticket/)).toBeNull();
+});
+
 it("applies combined dashboard search filters and clears them", async () => {
   sessionStorage.setItem("accessToken", "buyer");
   const api = vi.fn().mockResolvedValueOnce(Response.json([studioEvent]))
