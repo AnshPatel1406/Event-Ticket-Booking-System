@@ -165,16 +165,8 @@ it("awards the last seat to exactly one of two concurrent buyers", async () => {
   }]);
 }, 15_000);
 
-it("rolls back the seat deduction when the booking insert fails", async () => {
-  const admin = await loginAs(app, db.pool, "admin");
-  const created = await createEvent(admin, {
-    ...event,
-    startsAt: new Date(Date.now() + 86_400_000).toISOString(),
-    seatsAvailable: 5,
-  }).expect(201);
-  const eventId = created.body.id;
-  const buyer = await loginAs(app, db.pool, "user");
-
+async function rejectBookingInsert() {
+  // Report the uncommitted seat count before PostgreSQL rolls back the statement.
   await db.pool.query(`
     CREATE FUNCTION fail_booking_insert() RETURNS trigger LANGUAGE plpgsql AS $$
     DECLARE remaining integer;
@@ -192,12 +184,25 @@ it("rolls back the seat deduction when the booking insert fails", async () => {
     res.sendStatus(500);
   };
   app.use(captureError);
+  return () => insertError;
+}
+
+it("rolls back the seat deduction when the booking insert fails", async () => {
+  const admin = await loginAs(app, db.pool, "admin");
+  const created = await createEvent(admin, {
+    ...event,
+    startsAt: new Date(Date.now() + 86_400_000).toISOString(),
+    seatsAvailable: 5,
+  }).expect(201);
+  const eventId = created.body.id;
+  const buyer = await loginAs(app, db.pool, "user");
+  const getInsertError = await rejectBookingInsert();
 
   await request(app).post(`/api/events/${eventId}/book`)
     .set("Authorization", buyer)
     .send({ tickets: 2 })
     .expect(500);
-  expect(insertError).toMatchObject({
+  expect(getInsertError()).toMatchObject({
     code: "P0001",
     message: "Forced booking failure with 3 seats remaining",
   });
