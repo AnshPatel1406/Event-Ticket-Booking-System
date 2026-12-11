@@ -3,6 +3,20 @@ import type { Pool } from "pg";
 import { requireAuth } from "../auth/require-auth.ts";
 import { reserveTickets } from "../bookings/reserve.ts";
 
+function validCount(value: unknown): value is number {
+  return typeof value === "number" && Number.isInteger(value) && value >= 0 && value <= 2147483647;
+}
+
+function eventDetails(body: Record<string, unknown> | null | undefined) {
+  const { code, name, venue, category, startsAt, priceMinor } = body ?? {};
+  if (typeof code !== "string" || !code.trim() || typeof name !== "string" || !name.trim()
+      || typeof venue !== "string" || !venue.trim() || typeof category !== "string" || !category.trim()
+      || typeof startsAt !== "string" || !Number.isFinite(Date.parse(startsAt)) || !validCount(priceMinor)) {
+    return null;
+  }
+  return [code.trim(), name.trim(), venue.trim(), category.trim(), new Date(startsAt), priceMinor];
+}
+
 export function createEventsRouter(pool: Pool) {
   const router = Router();
   router.use(requireAuth);
@@ -23,25 +37,54 @@ export function createEventsRouter(pool: Pool) {
       res.status(403).json({ error: "Admin access required." });
       return;
     }
-    const { code, name, venue, category, startsAt, priceMinor, seatsAvailable } = req.body ?? {};
-    const hasDetails = [code, name, venue, category].every(value => typeof value === "string" && value.trim());
-    const hasTime = typeof startsAt === "string" && Number.isFinite(Date.parse(startsAt));
-    const validCounts = [priceMinor, seatsAvailable].every(value =>
-      Number.isInteger(value) && value >= 0 && value <= 2147483647);
-    if (!hasDetails || !hasTime || !validCounts) {
+    const details = eventDetails(req.body);
+    const seatsAvailable = req.body?.seatsAvailable;
+    if (!details || !validCount(seatsAvailable)) {
       res.status(400).json({ error: "Invalid event details." });
       return;
     }
     const result = await pool.query(
       `INSERT INTO events (code, name, venue, category, starts_at, price_minor, seats_available)
        VALUES ($1, $2, $3, $4, $5, $6, $7) ON CONFLICT (code) DO NOTHING RETURNING id`,
-      [code.trim(), name.trim(), venue.trim(), category.trim(), new Date(startsAt), priceMinor, seatsAvailable],
+      [...details, seatsAvailable],
     );
     if (!result.rows.length) {
       res.status(409).json({ error: "Event code already exists." });
       return;
     }
     res.status(201).json(result.rows[0]);
+  });
+
+  router.put("/:id", async (req, res) => {
+    const account = await pool.query("SELECT role FROM users WHERE id = $1", [res.locals.userId]);
+    if (account.rows[0]?.role !== "admin") {
+      res.status(403).json({ error: "Admin access required." });
+      return;
+    }
+    const details = eventDetails(req.body);
+    if (!details) {
+      res.status(400).json({ error: "Invalid event details." });
+      return;
+    }
+    try {
+      const updated = await pool.query(
+        `UPDATE events SET code = $1, name = $2, venue = $3, category = $4, starts_at = $5, price_minor = $6
+         WHERE id = CASE WHEN pg_input_is_valid($7, 'uuid') THEN $7::uuid END RETURNING id`,
+        [...details, req.params.id],
+      );
+      if (!updated.rowCount) {
+        res.status(404).json({ error: "Event not found." });
+        return;
+      }
+      res.json(updated.rows[0]);
+    } catch (error) {
+      if (error instanceof Error && "constraint" in error && error.constraint === "events_code_key"
+          && "code" in error && error.code === "23505") {
+        res.status(409).json({ error: "Event code already exists." });
+        return;
+      }
+      throw error;
+    }
   });
 
   router.post("/:id/book", async (req, res) => {
