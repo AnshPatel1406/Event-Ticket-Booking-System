@@ -1,0 +1,10 @@
+# Local copy of the placement brief
+/Event Ticket Booking System Incubyte Assessment.pdf
+
+# Local credentials and generated files
+.env
+.env.*
+!.env.example
+node_modules/
+dist/
+coverage/
