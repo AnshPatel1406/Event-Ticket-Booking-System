@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 
 import { EventCard, type UpcomingEvent } from "./EventCard";
+import { BookingForm } from "./BookingForm";
 
 export function Dashboard({ token, signOut }: { token: string; signOut: () => void }) {
   const [events, setEvents] = useState<UpcomingEvent[] | null>(null);
@@ -33,7 +34,8 @@ export function Dashboard({ token, signOut }: { token: string; signOut: () => vo
     {error ? <div className="notice" role="alert">Could not load events. <button className="quiet" onClick={() => setAttempt(attempt + 1)}>Try again</button></div>
       : events === null ? <p className="notice" role="status">Loading events…</p>
       : events.length === 0 ? <p className="notice">No upcoming events yet.</p>
-      : <ul className="grid gap-4">{events.map(event => <EventCard key={event.id} event={event}
-          token={token} signOut={signOut} refresh={() => setAttempt(value => value + 1)} />)}</ul>}
+      : <ul className="grid gap-4">{events.map(event => <EventCard key={event.id} event={event}>
+          <BookingForm event={event} token={token} signOut={signOut} refresh={() => setAttempt(value => value + 1)} />
+        </EventCard>)}</ul>}
   </main>;
 }
