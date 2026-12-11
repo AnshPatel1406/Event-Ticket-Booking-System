@@ -2,11 +2,17 @@ import { createApp } from "./app.ts";
 import { signingKey } from "./auth/token.ts";
 import { openDatabase } from "./database.ts";
 
+// Reading HOST and PORT and then Validating the PORT  
 const host = process.env.HOST ?? "127.0.0.1";
 const port = Number(process.env.PORT ?? 3000);
 if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error("Invalid PORT.");
+
+// Validates short or missing JWT_SECRET before login 
+// if in case , the server stops at boot
 signingKey();
 
+// call openDatabase() for pg connection pool 
+// and run SELECT 1 to prove DB is reachable
 const pool = openDatabase();
 try {
   await pool.query("SELECT 1");

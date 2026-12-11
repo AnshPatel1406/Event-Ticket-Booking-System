@@ -1,3 +1,6 @@
+// It copies .env.example to .env, filling JWT_SECRET and 
+// DEMO_ADMIN_PASSWORD with random hex
+
 import { randomBytes } from "node:crypto";
 import { readFile, writeFile } from "node:fs/promises";
 

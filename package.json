@@ -7,13 +7,13 @@
     "node": ">=24"
   },
   "scripts": {
-    "dev:web": "vite --config client/vite.config.ts",
-    "build:web": "vite build --config client/vite.config.ts",
-    "start": "node --env-file-if-exists=.env server/start.ts",
     "env:init": "node scripts/init-env.mjs",
     "db:up": "docker compose up -d --wait db",
     "db:migrate": "node --env-file-if-exists=.env server/scripts/migrate.ts",
     "admin:create": "node --env-file-if-exists=.env server/scripts/create-admin.ts",
+    "start": "node --env-file-if-exists=.env server/start.ts",
+    "dev:web": "vite --config client/vite.config.ts",
+    "build:web": "vite build --config client/vite.config.ts",
     "test": "vitest run",
     "typecheck": "tsc --noEmit && tsc -p client",
     "db:test:up": "docker compose up -d --wait test-db",
