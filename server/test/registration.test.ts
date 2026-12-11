@@ -34,3 +34,18 @@ it("registers a customer and persists a verifiable password hash", async () => {
   expect(password_hash).not.toBe(password);
   expect(await bcrypt.compare(password, password_hash)).toBe(true);
 });
+
+it("rejects a duplicate email and preserves the original account", async () => {
+  const app = createApp(db.pool);
+  const email = "returning@example.test";
+  const first = await request(app).post("/api/auth/register")
+    .send({ email, password: "first-password" });
+  expect(first.status).toBe(201);
+
+  const second = await request(app).post("/api/auth/register")
+    .send({ email, password: "second-password" });
+  const saved = await db.pool.query("SELECT id FROM users WHERE email = $1", [email]);
+  expect(saved.rows).toEqual([{ id: first.body.id }]);
+  expect(second.status).toBe(409);
+  expect(second.body).toEqual({ error: "Email already registered." });
+});
