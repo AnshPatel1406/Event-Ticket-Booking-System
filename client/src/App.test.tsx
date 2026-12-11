@@ -29,12 +29,13 @@ it("registers and signs in from a protected dashboard, lists events, and signs o
   expect(fetchApi).not.toHaveBeenCalled();
   await user.click(screen.getByRole("link", { name: "Create account" }));
   const credentials = { email: "fan@example.test", password: "jazz-12345" };
-  for (const action of ["Create account", "Sign in"]) {
-    await user.clear(screen.getByLabelText("Email"));
-    await user.type(screen.getByLabelText("Email"), credentials.email);
-    await user.type(screen.getByLabelText("Password"), credentials.password);
-    await user.click(screen.getByRole("button", { name: action }));
-  }
+  await user.type(screen.getByLabelText("Email"), credentials.email);
+  await user.type(screen.getByLabelText("Password"), credentials.password);
+  await user.click(screen.getByRole("button", { name: "Create account" }));
+  await screen.findByText("Account created. Sign in to continue.");
+  expect((screen.getByLabelText("Email") as HTMLInputElement).value).toBe(credentials.email);
+  await user.type(screen.getByLabelText("Password"), credentials.password);
+  await user.click(screen.getByRole("button", { name: "Sign in" }));
   expect(await screen.findByText(event.name)).toBeTruthy();
   for (const [index, endpoint] of ["register", "login"].entries()) {
     expect(fetchApi.mock.calls[index][0]).toBe("/api/auth/" + endpoint);

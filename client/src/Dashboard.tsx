@@ -1,9 +1,6 @@
 import { useEffect, useState } from "react";
 
-type UpcomingEvent = {
-  id: string; name: string; category: string; venue: string; startsAt: string;
-  seatsAvailable: number; priceMinor: number; code: string;
-};
+import { EventCard, type UpcomingEvent } from "./EventCard";
 
 export function Dashboard({ token, signOut }: { token: string; signOut: () => void }) {
   const [events, setEvents] = useState<UpcomingEvent[] | null>(null);
@@ -36,21 +33,6 @@ export function Dashboard({ token, signOut }: { token: string; signOut: () => vo
     {error ? <div className="notice" role="alert">Could not load events. <button className="quiet" onClick={() => setAttempt(attempt + 1)}>Try again</button></div>
       : events === null ? <p className="notice" role="status">Loading events…</p>
       : events.length === 0 ? <p className="notice">No upcoming events yet.</p>
-      : <ul className="grid gap-4">{events.map(event => {
-        const date = new Date(event.startsAt);
-        return <li key={event.id} className="event-card">
-          <time className="date-block" dateTime={event.startsAt}>
-            <span>{date.toLocaleDateString(undefined, { month: "short" })}</span>
-            <strong>{date.getDate()}</strong>
-          </time>
-          <div className="event-detail"><span className="category">{event.category}</span>
-            <h2>{event.name}</h2><p>{event.venue}</p>
-            <p>{date.toLocaleString(undefined, { year: "numeric", month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZoneName: "short" })}</p>
-          </div>
-          <div className="event-price"><strong>{new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR" }).format(event.priceMinor / 100)}</strong>
-            <p>{event.seatsAvailable ? `${event.seatsAvailable} seats available` : "Sold out"}</p>
-          </div>
-        </li>;
-      })}</ul>}
+      : <ul className="grid gap-4">{events.map(event => <EventCard key={event.id} event={event} />)}</ul>}
   </main>;
 }
