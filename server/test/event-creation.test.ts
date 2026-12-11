@@ -1,6 +1,6 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import request from "supertest";
-import { afterAll, beforeAll, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { createApp } from "../app.js";
 import { createTestDatabase } from "./database.js";
 
@@ -11,13 +11,13 @@ const event = {
   startsAt: "2030-08-01T14:30:00.000Z", priceMinor: 12500, seatsAvailable: 80,
 };
 
-beforeAll(async () => {
+beforeEach(async () => {
   db = await createTestDatabase();
   app = createApp(db.pool);
   vi.stubEnv("JWT_SECRET", randomBytes(32).toString("hex"));
 });
 
-afterAll(async () => {
+afterEach(async () => {
   vi.unstubAllEnvs();
   await db?.close();
 });
@@ -63,4 +63,18 @@ it("rejects a duplicate event code and preserves the first event", async () => {
 
   const saved = await db.pool.query("SELECT id, name, seats_available FROM events WHERE code = $1", [first.code]);
   expect(saved.rows).toEqual([{ id: created.body.id, name: first.name, seats_available: first.seatsAvailable }]);
+});
+
+it("lists only upcoming events for a signed-in user", async () => {
+  const admin = await loginAs("admin");
+  const now = Date.now();
+  const day = 24 * 60 * 60 * 1000;
+  const past = { ...event, code: "PAST", startsAt: new Date(now - day).toISOString() };
+  const future = { ...event, code: "FUTURE", startsAt: new Date(now + day).toISOString() };
+  await createEvent(admin, past).expect(201);
+  const created = await createEvent(admin, future).expect(201);
+
+  const user = await loginAs("user");
+  const list = await request(app).get("/api/events").set("Authorization", user).expect(200);
+  expect(list.body).toEqual([{ id: created.body.id, ...future }]);
 });
