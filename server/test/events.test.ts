@@ -78,3 +78,37 @@ it("lists only upcoming events for a signed-in user", async () => {
   const list = await request(app).get("/api/events").set("Authorization", user).expect(200);
   expect(list.body).toEqual([{ id: created.body.id, ...future }]);
 });
+
+it("reserves two seats and saves a confirmed booking at the event price", async () => {
+  const admin = await loginAs("admin");
+  const created = await createEvent(admin, {
+    ...event,
+    startsAt: new Date(Date.now() + 86_400_000).toISOString(),
+    priceMinor: 12_500,
+    seatsAvailable: 5,
+  }).expect(201);
+  const eventId = created.body.id;
+  const buyer = await loginAs("user");
+  const response = await request(app).post(`/api/events/${eventId}/book`)
+    .set("Authorization", buyer)
+    .send({ tickets: 2 })
+    .expect(201);
+
+  expect(response.body.id).toEqual(expect.any(String));
+  const inventory = await db.pool.query("SELECT seats_available FROM events WHERE id = $1", [eventId]);
+  expect(inventory.rows).toEqual([{ seats_available: 3 }]);
+  const saved = await db.pool.query(
+    `SELECT b.*, u.email FROM bookings b JOIN users u ON u.id = b.user_id`,
+  );
+  expect(saved.rows).toHaveLength(1);
+  expect(saved.rows[0]).toMatchObject({
+    id: response.body.id,
+    email: "user@example.test",
+    event_id: eventId,
+    tickets: 2,
+    unit_price_minor: 12_500,
+    total_minor: "25000",
+    booked_at: expect.any(Date),
+    status: "confirmed",
+  });
+});
