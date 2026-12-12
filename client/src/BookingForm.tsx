@@ -1,5 +1,6 @@
 // Books tickets from an upcoming event card on the dashboard.
 // Posts to /api/events/:id/book and refreshes availability after a purchase or conflict.
+import { useToast } from "./Toast";
 import { useState, type FormEvent } from "react";
 import type { UpcomingEvent } from "./EventCard";
 import { useBeforeStart } from "./useBeforeStart";
@@ -17,16 +18,13 @@ export function BookingForm({ event, token, signOut, refresh }: BookingFormProps
   const beforeStart = useBeforeStart(start, true);
   const [quantity, setQuantity] = useState("1");
   const [pending, setPending] = useState(false);
-  const [error, setError] = useState("");
-  const [confirmation, setConfirmation] = useState("");
+  const notify = useToast();
 
   async function book(submit: FormEvent<HTMLFormElement>) {
     submit.preventDefault();
     // Check the clock again on click in case a background tab delayed the deadline timer.
     if (pending || Date.now() >= start) return;
     setPending(true);
-    setError("");
-    setConfirmation("");
     const tickets = Number(quantity);
     try {
       const response = await fetch(`/api/events/${event.id}/book`, {
@@ -37,16 +35,16 @@ export function BookingForm({ event, token, signOut, refresh }: BookingFormProps
       if (response.status === 401) return signOut();
       if (!response.ok) {
         const problem = await response.json();
-        setError(problem.error || "Could not book tickets.");
+        notify(problem.error || "Could not book tickets.", "error");
         // Another buyer may have claimed the last seat since the card was loaded.
         if (response.status === 409) refresh();
         return;
       }
       setQuantity("1");
-      setConfirmation(`Booked ${tickets} ${tickets === 1 ? "ticket" : "tickets"}.`);
+      notify(`Booked ${tickets} ${tickets === 1 ? "ticket" : "tickets"} for ${event.name}.`);
       refresh();
     } catch {
-      setError("Could not confirm the booking. Check your bookings before trying again.");
+      notify("Could not confirm the booking. Check your bookings before trying again.", "error");
     } finally {
       setPending(false);
     }
@@ -61,7 +59,5 @@ export function BookingForm({ event, token, signOut, refresh }: BookingFormProps
         value={quantity} disabled={pending} onChange={e => setQuantity(e.target.value)} /></label>
       <button className="primary" disabled={pending}>{pending ? "Booking…" : "Book tickets"}</button>
     </form>}
-    {error && <p role="alert">{error}</p>}
-    {confirmation && <p role="status">{confirmation}</p>}
   </>;
 }

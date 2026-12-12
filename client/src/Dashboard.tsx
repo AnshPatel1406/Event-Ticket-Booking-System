@@ -1,5 +1,6 @@
 // Brings upcoming events, filters and management controls onto one screen.
 // App supplies the session; the events API supplies the list and allowed operations.
+import { useToast } from "./Toast";
 import { useState } from "react";
 import { EventForm } from "./EventForm";
 import { EventSearch } from "./EventSearch";
@@ -19,15 +20,14 @@ export function Dashboard({ token, signOut }: { token: string; signOut: () => vo
   const canManage = headers?.get("Allow")?.split(/,\s*/).includes("POST");
   // One editor handles both a blank new event and an existing listing with live inventory.
   const [editor, setEditor] = useState<UpcomingEvent | "create" | null>(null);
-  const [notice, setNotice] = useState("");
+  const notify = useToast();
   function openEditor(target: UpcomingEvent | "create") {
-    setNotice("");
     setEditor(target);
   }
 
   // Reload the active search after changes so seat counts and matches come from the database.
   function eventListChanged(message: string) {
-    setNotice(message);
+    notify(message);
     setEditor(null);
     refresh();
   }
@@ -41,7 +41,6 @@ export function Dashboard({ token, signOut }: { token: string; signOut: () => vo
         close={() => setEditor(null)}
         saved={() => eventListChanged(editor === "create" ? "Event created." : "Event updated.")}
       /> : <button className="primary" onClick={() => openEditor("create")}>Create event</button>}
-      {notice && <p role="status">{notice}</p>}
     </div>}
     {error ? <div className="notice" role="alert">Could not load events. <button className="quiet" onClick={refresh}>Try again</button></div>
       : events === null ? <p className="notice" role="status">Loading events…</p>

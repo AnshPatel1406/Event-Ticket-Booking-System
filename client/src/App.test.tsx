@@ -276,10 +276,13 @@ it("registers and signs in from a protected dashboard, lists events, and signs o
   await user.type(screen.getByLabelText("Password"), credentials.password);
   await user.click(screen.getByRole("button", { name: "Create account" }));
   await screen.findByText("Account created. Sign in to continue.");
+  await user.click(screen.getByRole("button", { name: "Dismiss notification" }));
+  expect(screen.queryByText("Account created. Sign in to continue.")).toBeNull();
   expect((screen.getByLabelText("Email") as HTMLInputElement).value).toBe(credentials.email);
   await user.type(screen.getByLabelText("Password"), credentials.password);
   await user.click(screen.getByRole("button", { name: "Sign in" }));
   expect(await screen.findByText(event.name)).toBeTruthy();
+  expect(screen.getByText("Signed in.")).toBeTruthy();
   for (const [index, endpoint] of ["register", "login"].entries()) {
     expect(fetchApi.mock.calls[index][0]).toBe("/api/auth/" + endpoint);
     expect(JSON.parse(fetchApi.mock.calls[index][1].body)).toEqual(credentials);
@@ -287,6 +290,7 @@ it("registers and signs in from a protected dashboard, lists events, and signs o
   expect(fetchApi.mock.calls[2][0]).toBe("/api/events");
   expect(new Headers(fetchApi.mock.calls[2][1].headers).get("Authorization")).toBe("Bearer login-token");
   await user.click(screen.getByRole("button", { name: "Sign out" }));
+  expect(screen.getByText("Signed out.")).toBeTruthy();
   expect(screen.getByRole("heading", { name: "Sign in" })).toBeTruthy();
 });
 
@@ -320,7 +324,7 @@ it("books the selected quantity for the chosen event and reloads its available s
   await user.click(card.getByRole("button", { name: "Book tickets" }));
 
   expect(await card.findByText("2 seats available")).toBeTruthy();
-  expect(card.getByRole("status").textContent).toMatch(/booked/i);
+  expect(screen.getByRole("status").textContent).toBe("Booked 3 tickets for Folk Night.");
   expect(screen.getByText("8 seats available")).toBeTruthy();
   const [url, options] = fetchApi.mock.calls[1];
   expect(url).toBe("/api/events/folk/book");

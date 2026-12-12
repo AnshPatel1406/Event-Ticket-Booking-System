@@ -1,5 +1,6 @@
 // Displays the registration and login forms linked from App.
 // Sends credentials to the public /api/auth routes.
+import { useToast } from "./Toast";
 import { useState, type FormEvent } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 
@@ -10,14 +11,13 @@ export function AuthScreen({ register = false, onLogin }: { register?: boolean; 
   const [email, setEmail] = useState<string>(location.state?.email ?? "");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
+  const notify = useToast();
   const title = register ? "Create account" : "Sign in";
 
   // A new account still needs a successful login before App receives a token.
   async function submit(e: FormEvent) {
     e.preventDefault();
     setBusy(true);
-    setError("");
     try {
       const response = await fetch("/api/auth/" + (register ? "register" : "login"), {
         method: "POST", headers: { "Content-Type": "application/json" },
@@ -25,16 +25,17 @@ export function AuthScreen({ register = false, onLogin }: { register?: boolean; 
       });
       const result = await response.json();
       if (!response.ok) {
-        setError(result.error ?? "Your request could not be completed.");
+        notify(result.error ?? "Your request could not be completed.", "error");
       } else if (register) {
-        navigate("/login", { replace: true, state: { email, registered: true } });
+        notify("Account created. Sign in to continue.");
+        navigate("/login", { replace: true, state: { email } });
       } else if (typeof result.token === "string" && result.token.length > 0) {
         onLogin(result.token);
       } else {
-        setError("Sign-in failed. Please try again.");
+        notify("Sign-in failed. Please try again.", "error");
       }
     } catch {
-      setError("Could not reach the booking service. Please try again.");
+      notify("Could not reach the booking service. Please try again.", "error");
     } finally {
       setBusy(false);
     }
@@ -46,10 +47,8 @@ export function AuthScreen({ register = false, onLogin }: { register?: boolean; 
       <h1>{title}</h1>
       <p className="intro">{register ? "Create your account to explore upcoming events." : "Sign in to see upcoming events."}</p>
       <form onSubmit={submit} className="grid gap-5">
-        {location.state?.registered && <p role="status">Account created. Sign in to continue.</p>}
         <label>Email<input type="email" autoComplete="email" required value={email} onChange={e => setEmail(e.target.value)} /></label>
         <label>Password<input type="password" autoComplete={register ? "new-password" : "current-password"} required value={password} onChange={e => setPassword(e.target.value)} /></label>
-        {error && <p role="alert">{error}</p>}
         <button disabled={busy} className="primary">{busy ? "Please wait…" : title}</button>
       </form>
       <p className="switch">{register ? "Already registered?" : "New to Box Office?"} <Link to={register ? "/login" : "/register"}>{register ? "Sign in" : "Create account"}</Link></p>

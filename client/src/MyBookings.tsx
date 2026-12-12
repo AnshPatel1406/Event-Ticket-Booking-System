@@ -1,5 +1,6 @@
 // Shows the signed-in buyer's receipts and eligible cancellation controls.
 // App mounts this screen for the My Bookings route.
+import { useToast } from "./Toast";
 import { useState } from "react";
 import { useBeforeStart } from "./useBeforeStart";
 import { useAuthenticatedList } from "./useAuthenticatedList";
@@ -27,7 +28,7 @@ function ReceiptStatus({ receipt, token, signOut, refresh }: {
   // A successful cancellation can arrive before the screen loads a fresh copy of the receipt.
   const [cancelled, setCancelled] = useState(false);
   const [pending, setPending] = useState(false);
-  const [error, setError] = useState("");
+  const notify = useToast();
   const start = Date.parse(receipt.startsAt);
   const confirmed = receipt.status === "confirmed" && !cancelled;
   const beforeStart = useBeforeStart(start, confirmed);
@@ -37,7 +38,6 @@ function ReceiptStatus({ receipt, token, signOut, refresh }: {
     // Recheck the deadline during the click in case the browser delayed its timer.
     if (Date.now() >= start) return;
     setPending(true);
-    setError("");
     try {
       const response = await fetch(`/api/bookings/${receipt.id}/cancel`, {
         method: "POST", headers: { Authorization: "Bearer " + token },
@@ -45,13 +45,14 @@ function ReceiptStatus({ receipt, token, signOut, refresh }: {
       if (response.status === 401) return signOut();
       if (response.ok) {
         setCancelled(true);
+        notify(`Booking cancelled for ${receipt.eventName}.`);
       } else {
         const problem = await response.json();
-        setError(problem.error || "Could not cancel this booking.");
+        notify(problem.error || "Could not cancel this booking.", "error");
         refresh();
       }
     } catch {
-      setError("Could not confirm cancellation. Check the booking status before trying again.");
+      notify("Could not confirm cancellation. Check the booking status before trying again.", "error");
       refresh();
     } finally {
       setPending(false);
@@ -63,7 +64,6 @@ function ReceiptStatus({ receipt, token, signOut, refresh }: {
     {beforeStart && <button className="quiet" disabled={pending} onClick={cancel}>
       {pending ? "Cancelling…" : "Cancel"}
     </button>}
-    {error && <p role="alert">{error}</p>}
   </div>;
 }
 

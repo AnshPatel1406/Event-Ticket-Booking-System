@@ -1,5 +1,6 @@
 // Collects event details for admin creation or editing on the dashboard.
 // Uses POST /api/events to create and PUT /api/events/:id to edit.
+import { useToast } from "./Toast";
 import { useState, type FormEvent } from "react";
 import type { UpcomingEvent } from "./EventCard";
 
@@ -28,13 +29,12 @@ export function EventForm({ event, token, signOut, close, saved }: {
   event?: UpcomingEvent; token: string; signOut: () => void; close: () => void; saved: () => void;
 }) {
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
+  const notify = useToast();
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (busy) return;
     const fields = new FormData(e.currentTarget);
     setBusy(true);
-    setError("");
     try {
       const response = await fetch(event ? "/api/events/" + event.id : "/api/events", {
         method: event ? "PUT" : "POST",
@@ -44,12 +44,12 @@ export function EventForm({ event, token, signOut, close, saved }: {
       if (response.status === 401) return signOut();
       if (!response.ok) {
         const problem = await response.json();
-        setError(problem.error || "Could not save the event.");
+        notify(problem.error || "Could not save the event.", "error");
         return;
       }
       saved();
     } catch {
-      setError("Could not confirm the save. Check the event list before retrying.");
+      notify("Could not confirm the save. Check the event list before retrying.", "error");
     } finally {
       setBusy(false);
     }
@@ -67,7 +67,6 @@ export function EventForm({ event, token, signOut, close, saved }: {
         defaultValue={event && (event.priceMinor / 100).toFixed(2)} required /></label>
       {!event && <label>Available seats<input name="seats" type="number" min="0" max="2147483647" required /></label>}
     </fieldset>
-    {error && <p role="alert">{error}</p>}
     <div className="mt-4 flex gap-4">
       <button className="primary" disabled={busy}>{busy ? "Saving…" : "Save event"}</button>
       <button type="button" className="quiet" disabled={busy} onClick={close}>Cancel</button>

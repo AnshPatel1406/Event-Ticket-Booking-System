@@ -1,5 +1,6 @@
 // Adds inventory from the admin controls on a dashboard card.
 // Posts the requested increment to /api/events/:id/add-seats.
+import { useToast } from "./Toast";
 import { useState, type FormEvent } from "react";
 import type { UpcomingEvent } from "./EventCard";
 
@@ -9,13 +10,12 @@ export function AddSeatsForm({ event, token, signOut, onAdded }: {
 }) {
   const [quantity, setQuantity] = useState("");
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
+  const notify = useToast();
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     // An increment submitted twice would add seats twice.
     if (busy) return;
     setBusy(true);
-    setError("");
     try {
       const response = await fetch(`/api/events/${event.id}/add-seats`, {
         method: "POST", headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
@@ -24,13 +24,13 @@ export function AddSeatsForm({ event, token, signOut, onAdded }: {
       if (response.status === 401) return signOut();
       if (!response.ok) {
         const problem = await response.json();
-        setError(problem.error || "Could not add seats.");
+        notify(problem.error || "Could not add seats.", "error");
         return;
       }
       setQuantity("");
       onAdded();
     } catch {
-      setError("Could not confirm the addition. Refresh the dashboard before retrying.");
+      notify("Could not confirm the addition. Refresh the dashboard before retrying.", "error");
     } finally {
       setBusy(false);
     }
@@ -40,6 +40,5 @@ export function AddSeatsForm({ event, token, signOut, onAdded }: {
     <label>Seats to add<input className="w-24" type="number" min="1" step="1" max="2147483647" required
       disabled={busy} value={quantity} onChange={e => setQuantity(e.target.value)} /></label>
     <button className="quiet" disabled={busy}>{busy ? "Adding…" : "Add seats"}</button>
-    {error && <p role="alert">{error}</p>}
   </form>;
 }

@@ -1,9 +1,11 @@
 // Collects the filters used by the upcoming-events dashboard.
 // Dashboard sends the resulting query to GET /api/events/search.
+import { useToast } from "./Toast";
 import { useState, type FormEvent } from "react";
 
 // Apply filters on submission so typing in a field does not reload the list.
 export function EventSearch({ apply }: { apply: (query: string) => void }) {
+  const notify = useToast();
   const [error, setError] = useState("");
   function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -34,10 +36,11 @@ export function EventSearch({ apply }: { apply: (query: string) => void }) {
     if (max) query.set("maxPriceMinor", String(Math.round(Number(max) * 100)));
     setError("");
     apply(query.toString());
+    notify(query.size ? "Search filters applied." : "Showing all upcoming events.");
   }
 
   return <form role="search" aria-label="Upcoming events" onSubmit={submit}
-    onReset={() => { setError(""); apply(""); }}
+    onReset={() => { setError(""); apply(""); notify("Filters cleared."); }}
     className="mb-6 grid gap-4 rounded-xl border border-(--line) bg-(--paper) p-5 sm:grid-cols-2 lg:grid-cols-4">
     <label>Event name<input name="name" type="search" /></label>
     <label>Filter by venue<input name="venue" type="search" /></label>
