@@ -1,10 +1,12 @@
 # AI session index (Sprint 1 , Sprint 2 and AWS deployment assistance)
 
+[Read the shared Codex conversation](https://chatgpt.com/s/cx_6b1d5ddacecc81919eb9d3abd8642f5a) to see the assessment prompts and Codex’s replies in context. The numbered lists below let you find a prompt by sprint or deployment step.
+
 ## Sprint 1 prompts
 
 User prompts and the submission deadline reply, in chronological order.
 
-1. ok so as you can see , i has a pre placement talk yesterday and they gave us a takeaway assignment and we neeed to develop and submit at mentioned deadline ,
+1. ok so as you can see , i had a pre placement talk yesterday and they gave us a takeaway assignment and we neeed to develop and submit at mentioned deadline ,
 
    letme tell you what they talked in pre placement
 
