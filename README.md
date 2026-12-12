@@ -1,16 +1,28 @@
 # Event Ticket Booking System
 
-Buyers can search upcoming events, book tickets and cancel before an event starts. Admins can create, edit and archive events or add seats. A booking saves the price paid and reserves seats in one PostgreSQL transaction, so two buyers cannot both claim the last seat.
+## Links
 
-**[Open the live app on Vercel](https://event-ticket-booking-system-m813.vercel.app/)** · **[Try the public API](https://ansh-event-ticket-api.duckdns.org/api/events)** (returns `401` when signed out)
+- [Live application](https://event-ticket-booking-system-m813.vercel.app/) — create a buyer account to try the booking flow.
+- [Public AWS API](https://ansh-event-ticket-api.duckdns.org/api/events) — a signed-out request returns `401 Unauthorized`.
 
-The React and Tailwind frontend runs on Vercel. The Express API runs on Amazon EC2 and stores bookings in a private Amazon RDS for PostgreSQL database. Duck DNS gives the API its public hostname, and Caddy serves HTTPS on EC2.
 
-To try the buyer flow, create an account, sign in and select an upcoming event with seats available. Book tickets, then open **My Bookings** to see the purchase total or cancel an eligible booking.
+## Deployment Summary
 
-## Run the API locally
+- **Frontend:** React, TypeScript and Tailwind CSS, built with Vite and hosted on <u>Vercel.</u>
+- **Backend:** Node.js, TypeScript and Express on <u>Amazon EC2</u>. Duck DNS resolves the API hostname and Caddy serves it over HTTPS.
+- **Database:** PostgreSQL on a private <u>Amazon RDS</u> instance in production, with Docker Compose for local development and tests.
 
-Install Node.js 24 or later and start Docker with Compose v2. From the repository root, run these commands in order.
+## Project Overview
+
+Buyers can search upcoming shows by name, venue, category, date or price, choose a ticket quantity, and see their receipts in **My Bookings**. A new reservation shows **Pending confirmation** for 30 seconds. Buyers can cancel before the event starts, returning their tickets to the available seats.
+
+Admins can create, edit and archive shows or add seats from the dashboard. When two buyers request the last seat, PostgreSQL reserves it and records the purchase in one transaction. The other buyer sees **Seats unavailable** in their history with zero charged. Each receipt keeps the price paid even if an admin later changes the ticket price.
+
+## Installation and Local Setup
+
+### Run the API locally
+
+Install Git and Node.js 24 or later, and start Docker with Compose v2. From a fresh checkout, run these commands in the repository root.
 
 ```sh
 npm ci
@@ -23,13 +35,13 @@ npm start
 
 The terminal prints the API URL followed by the frontend URL. Open the frontend URL to use the app. Ctrl+C stops both servers. On later runs, start the database, apply pending migrations and run `npm start`.
 
-## Run the React frontend
+### Run the React frontend
 
 `npm start` runs Vite alongside Express. Vite normally uses `http://127.0.0.1:5173` and selects another port if needed. It forwards `/api` requests to Express. Use `npm run dev:web` to launch the frontend independently.
 
 Use **Create account**, then sign in to open the upcoming-events dashboard. The current tab keeps its login token in session storage across reloads. Sign out to clear it. Event times use the browser's timezone and prices are displayed in INR. Run `npm run build:web` to produce the frontend bundle in `dist/client`.
 
-## Sign in as the demo admin
+### Sign in as the demo admin
 
 After running `npm run admin:create`, sign in to the local frontend with `DEMO_ADMIN_EMAIL` and `DEMO_ADMIN_PASSWORD` from your local `.env`. The dashboard shows the event management controls. The deployed API uses its own credentials and database.
 
@@ -68,12 +80,6 @@ To retrieve events, sign in with an account registered on the live app:
 1. Send `POST https://ansh-event-ticket-api.duckdns.org/api/auth/login`. Choose **Body → raw → JSON** and enter your account's `email` and `password` as JSON fields.
 2. Copy the `token` from the response. On the events request, select **Authorization → Bearer Token**, paste the token and send again. Expect `200 OK` with the upcoming events.
 
-## My AI Usage
-
-I used OpenAI Codex to plan the sprints, write failing tests and implement features in small commits. For the last-seat case, I asked for a test where two buyers attempt to book the same seat. The test checks all three outcomes together: one buyer succeeds, the other receives a conflict, and the database contains one booking with zero seats left.
-
-Working test-first gave me a way to check the generated code against the booking rules. During deployment, I used the same approach to trace a request one step at a time. Seeing the expected `401` first from EC2 and then through Vercel helped distinguish a working API route from a successful user login. The [prompt index and shared Codex conversation](prompts/prompts.md) document that process.
-
 ## Code tour
 
 A React screen sends an `/api` request to Express, which mounts the matching router and passes its query to PostgreSQL.
@@ -88,3 +94,9 @@ A React screen sends an `/api` request to Express, which mounts the matching rou
 
 For commands, see [Run the API locally](#run-the-api-locally) for startup, migrations and demo admin setup,
 [Run the React frontend](#run-the-react-frontend) for the dashboard, and [Databases and tests](#databases-and-tests) for verification.
+
+## My AI Usage
+
+I used OpenAI Codex to plan the sprints, write failing tests and implement features in small commits. For the last-seat case, I asked for a test where two buyers attempt to book the same seat. The test checks all three outcomes together: one buyer succeeds, the other receives a conflict, and the database contains one booking with zero seats left.
+
+Working test-first gave me a way to check the generated code against the booking rules. During deployment, I used the same approach to trace a request one step at a time. Seeing the expected `401` first from EC2 and then through Vercel helped distinguish a working API route from a successful user login. The [prompt index and shared Codex conversation](prompts/prompts.md) document that process.
