@@ -15,11 +15,11 @@ npm run admin:create
 npm start
 ```
 
-The API listens at `http://127.0.0.1:3000`. Stop the server with Ctrl+C. On later runs, start the database, apply pending migrations and run `npm start`.
+The terminal prints the API URL followed by the frontend URL. Open the frontend URL to use the app. Ctrl+C stops both servers. On later runs, start the database, apply pending migrations and run `npm start`.
 
 ## Run the React frontend
 
-With the API running, open a second terminal in the repository root and run `npm run dev:web`. Open the local URL printed by Vite (normally `http://127.0.0.1:5173`). The development server forwards `/api` requests to Express.
+`npm start` runs Vite alongside Express. Vite normally uses `http://127.0.0.1:5173` and selects another port if needed. It forwards `/api` requests to Express. Use `npm run dev:web` to launch the frontend independently.
 
 Use **Create account**, then sign in to open the upcoming-events dashboard. The current tab keeps its login token in session storage across reloads. Sign out to clear it. Event times use the browser's timezone and prices are displayed in INR. Run `npm run build:web` to produce the frontend bundle in `dist/client`.
 
