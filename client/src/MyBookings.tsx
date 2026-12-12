@@ -1,3 +1,5 @@
+// Shows the signed-in buyer's receipts and eligible cancellation controls.
+// App mounts this screen for the My Bookings route.
 import { useState } from "react";
 import { useBeforeStart } from "./useBeforeStart";
 import { useAuthenticatedList } from "./useAuthenticatedList";
@@ -11,15 +13,18 @@ type Receipt = {
   status: "confirmed" | "cancelled";
 };
 
+// Keep totals as large integers until display so even the last paise remains exact.
 function purchaseTotal(minor: string) {
   const paise = BigInt(minor);
   const rupees = (paise / 100n).toLocaleString("en-IN");
   return `₹${rupees}.${String(paise % 100n).padStart(2, "0")}`;
 }
 
+// Show cancellation for a confirmed future receipt; POST its ID to the cancellation route.
 function ReceiptStatus({ receipt, token, signOut, refresh }: {
   receipt: Receipt; token: string; signOut: () => void; refresh: () => void;
 }) {
+  // A successful cancellation can arrive before the screen loads a fresh copy of the receipt.
   const [cancelled, setCancelled] = useState(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
@@ -29,6 +34,7 @@ function ReceiptStatus({ receipt, token, signOut, refresh }: {
 
   async function cancel() {
     if (pending || !confirmed) return;
+    // Recheck the deadline during the click in case the browser delayed its timer.
     if (Date.now() >= start) return;
     setPending(true);
     setError("");
@@ -61,6 +67,7 @@ function ReceiptStatus({ receipt, token, signOut, refresh }: {
   </div>;
 }
 
+// Load GET /api/bookings/me; the server chooses the buyer from the verified token.
 export function MyBookings({ token, signOut }: { token: string; signOut: () => void }) {
   const { items: receipts, error, refresh } = useAuthenticatedList<Receipt>("/api/bookings/me", token, signOut);
 

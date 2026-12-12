@@ -1,3 +1,5 @@
+// Checks that the events API accepts only a verified session.
+// Vitest obtains a real login token and calls the protected event list.
 import { randomBytes } from "node:crypto";
 import request from "supertest";
 import { afterAll, beforeAll, it, vi } from "vitest";
@@ -23,10 +25,12 @@ afterAll(async () => {
   await db?.close();
 });
 
+// A direct request without a session must stop at authentication.
 it("rejects an events request without a bearer token", async () => {
   await request(app).get("/api/events").expect(401);
 });
 
+// Changing even one signature character must invalidate the token.
 it("rejects a JWT with an invalid signature", async () => {
   const [header, payload, signature] = token.split(".");
   const changedSignature = (signature.startsWith("A") ? "B" : "A") + signature.slice(1);
@@ -34,6 +38,7 @@ it("rejects a JWT with an invalid signature", async () => {
     .set("Authorization", `Bearer ${header}.${payload}.${changedSignature}`).expect(401);
 });
 
+// A token from the public login endpoint must work on the protected list.
 it("allows the events request with the token issued at login", async () => {
   await request(app).get("/api/events").set("Authorization", `Bearer ${token}`).expect(200);
 });

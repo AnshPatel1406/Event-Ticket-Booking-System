@@ -1,3 +1,5 @@
+// ENTRY POINT: npm start launches the HTTP server.
+// Builds the app with a shared PostgreSQL connection pool.
 import { createApp } from "./app.ts";
 import { signingKey } from "./auth/token.ts";
 import { openDatabase } from "./database.ts";
@@ -22,6 +24,7 @@ try {
     server.once("error", reject);
   });
   console.log(`API listening on http://${host}:${port}`);
+  // Finish active HTTP requests before closing the shared database pool.
   const shutdown = () => server.close(() => { void pool.end(); });
   process.once("SIGINT", shutdown);
   process.once("SIGTERM", shutdown);

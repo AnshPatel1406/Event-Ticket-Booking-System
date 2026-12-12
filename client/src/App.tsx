@@ -1,11 +1,15 @@
+// Coordinates sign-in state and navigation between the dashboard and receipts.
+// Rendered by main.tsx inside the browser router.
 import { useCallback, useState } from "react";
 import { Navigate, NavLink, Route, Routes } from "react-router-dom";
 import { AuthScreen } from "./AuthScreen";
 import { Dashboard } from "./Dashboard";
 import { MyBookings } from "./MyBookings";
 
+// Choose the initial screen from this tab's saved login token.
 export function App() {
   const [token, setToken] = useState(() => sessionStorage.getItem("accessToken"));
+  // Keep the callback stable so protected screens can use it in their data-loading effects.
   const signOut = useCallback(() => {
     sessionStorage.removeItem("accessToken");
     setToken(null);

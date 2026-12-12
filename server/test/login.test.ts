@@ -1,3 +1,5 @@
+// Checks the public login contract and the resulting token's claims.
+// Vitest calls Express and independently verifies the token with the test secret.
 import { randomBytes } from "node:crypto";
 import { jwtVerify } from "jose";
 import request from "supertest";
@@ -5,6 +7,7 @@ import { expect, it, vi } from "vitest";
 import { createApp } from "../app.js";
 import { createTestDatabase } from "./database.js";
 
+// A signed response must identify the registered buyer and have a future expiry.
 it("logs in a registered user and signs an expiring JWT for their account", async () => {
   const db = await createTestDatabase();
   const secret = randomBytes(32).toString("hex");
@@ -27,6 +30,7 @@ it("logs in a registered user and signs an expiring JWT for their account", asyn
   }
 });
 
+// Both failure paths use the same public response to avoid disclosing registered emails.
 it("returns the same 401 error without a token for a wrong password and an unknown email", async () => {
   const db = await createTestDatabase();
   try {

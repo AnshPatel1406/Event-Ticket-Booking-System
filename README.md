@@ -45,3 +45,18 @@ npm run db:test:down
 ## Continuous integration
 
 On pushes and pull requests, [CI](https://github.com/AnshPatel1406/Event-Ticket-Booking-System/actions/workflows/ci.yml) starts a fresh Ubuntu runner with Node.js 24 and PostgreSQL 17. After PostgreSQL is healthy, the job installs dependencies from the lockfile, runs the frontend and database integration tests, typechecks the API and client, and builds the frontend. The integration tests apply the SQL migrations inside isolated schemas on the service database.
+
+## Code tour
+
+A React screen sends an `/api` request to Express, which mounts the matching router and passes its query to PostgreSQL.
+
+1. `server/start.ts` opens the database and starts the API. `server/app.ts` shows where each router is mounted.
+2. `server/auth/router.ts`, `token.ts` and `require-auth.ts` trace one login from password check to verified buyer ID.
+3. `server/migrations/` defines accounts, events and receipts. `server/scripts/migrate.ts` applies changes in order.
+4. `server/events/router.ts` handles discovery and admin permissions. Follow a purchase into `server/bookings/reserve.ts` to see how the last seat is protected.
+5. `server/bookings/router.ts` reads private history. `cancel.ts` shows how a cancelled receipt returns its seats once.
+6. `client/src/main.tsx` opens the client. Follow `App.tsx` into `Dashboard.tsx` or `MyBookings.tsx` to see how each screen uses the API.
+7. `server/test/events.test.ts` tests a last-seat race and a failed purchase. `client/src/App.test.tsx` follows the buyer through the screens.
+
+For commands, see [Run the API locally](#run-the-api-locally) for startup, migrations and demo admin setup,
+[Run the React frontend](#run-the-react-frontend) for the dashboard, and [Databases and tests](#databases-and-tests) for verification.

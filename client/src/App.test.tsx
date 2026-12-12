@@ -1,4 +1,6 @@
 // @vitest-environment jsdom
+// Exercises the account and ticket screens through links, forms and buttons.
+// Vitest renders App with an in-memory router and supplies controlled API responses.
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
@@ -19,6 +21,7 @@ function openDashboard() {
 const studioEvent = { id: "studio", code: "STUDIO", name: "Studio concert", category: "Music",
   venue: "City Hall", startsAt: new Date(2031, 5, 8, 19).toISOString(), priceMinor: 12550, seatsAvailable: 12 };
 
+// Simulate the start instant while the screen remains open, without waiting in real time.
 it("closes booking at the start instant on an open dashboard", async () => {
   vi.useFakeTimers();
   sessionStorage.setItem("accessToken", "buyer");
@@ -32,6 +35,7 @@ it("closes booking at the start instant on an open dashboard", async () => {
   expect(api).toHaveBeenCalledTimes(1);
 });
 
+// A conflict must replace stale availability and cannot announce a successful purchase.
 it("shows the conflict and sold-out state when another buyer takes the last seat", async () => {
   sessionStorage.setItem("accessToken", "buyer");
   const api = vi.fn().mockResolvedValueOnce(Response.json([{ ...studioEvent, seatsAvailable: 1 }]))
@@ -47,6 +51,7 @@ it("shows the conflict and sold-out state when another buyer takes the last seat
   expect(screen.queryByText(/Booked 1 ticket/)).toBeNull();
 });
 
+// The search request must preserve local day boundaries and exact paise values.
 it("applies combined dashboard search filters and clears them", async () => {
   sessionStorage.setItem("accessToken", "buyer");
   const api = vi.fn().mockResolvedValueOnce(Response.json([studioEvent]))
@@ -71,6 +76,7 @@ it("applies combined dashboard search filters and clears them", async () => {
   expect(api.mock.calls[2][0]).toBe("/api/events");
 });
 
+// An admin edit must prefill saved details and leave the live seat count alone.
 it("lets an admin create and edit an event on the dashboard", async () => {
   sessionStorage.setItem("accessToken", "admin-token");
   const adminList = (items: typeof studioEvent[]) => Response.json(items, { headers: { Allow: "GET, HEAD, POST" } });
@@ -113,6 +119,7 @@ it("lets an admin create and edit an event on the dashboard", async () => {
   }
 });
 
+// A buyer's event list must expose only customer actions.
 it("hides event management controls from a regular user", async () => {
   sessionStorage.setItem("accessToken", "buyer-token");
   vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json([studioEvent], { headers: { Allow: "GET, HEAD" } })));
@@ -124,6 +131,7 @@ it("hides event management controls from a regular user", async () => {
   expect(screen.queryByRole("button", { name: "Add seats" })).toBeNull();
 });
 
+// Restocking must bring back the booking form after the server reports available seats.
 it("lets an admin add seats to a sold-out event and restores its booking control", async () => {
   sessionStorage.setItem("accessToken", "admin-token");
   const headers = { Allow: "GET, HEAD, POST" };
@@ -151,6 +159,7 @@ it("lets an admin add seats to a sold-out event and restores its booking control
   expect(JSON.parse(options.body)).toEqual({ seats: 3 });
 });
 
+// Deletion must target only the confirmed card and wait for the refreshed list.
 it("lets an admin delete the selected event after confirmation", async () => {
   sessionStorage.setItem("accessToken", "admin-token");
   const other = { ...studioEvent, id: "second", name: "Second show" };
@@ -174,6 +183,7 @@ it("lets an admin delete the selected event after confirmation", async () => {
   expect(new Headers(options.headers).get("Authorization")).toBe("Bearer admin-token");
 });
 
+// Returning from a valid cancellation must show inventory freshly read from the API.
 it("cancels only an upcoming confirmed receipt and shows the restored seats on return", async () => {
   sessionStorage.setItem("accessToken", "buyer-token");
   const startsAt = new Date(Date.now() + 86_400_000).toISOString();
@@ -205,6 +215,7 @@ it("cancels only an upcoming confirmed receipt and shows the restored seats on r
   expect(fetchApi.mock.calls[3][0]).toBe("/api/events");
 });
 
+// An open receipt must lose its cancellation action at the start instant.
 it("removes Cancel at the start instant while the receipt stays open", async () => {
   vi.useFakeTimers();
   sessionStorage.setItem("accessToken", "buyer-token");
@@ -221,6 +232,7 @@ it("removes Cancel at the start instant while the receipt stays open", async () 
   expect(screen.getByText("Confirmed")).toBeTruthy();
 });
 
+// History must show the signed-in buyer's stored totals, including large exact values.
 it("opens the signed-in buyer's receipts from the dashboard", async () => {
   sessionStorage.setItem("accessToken", "buyer-token");
   const fetchApi = vi.fn()
@@ -245,6 +257,7 @@ it("opens the signed-in buyer's receipts from the dashboard", async () => {
   expect(new Headers(options.headers).get("Authorization")).toBe("Bearer buyer-token");
 });
 
+// A protected deep link should lead through registration and login to event discovery.
 it("registers and signs in from a protected dashboard, lists events, and signs out", async () => {
   const event = { id: "1", code: "JAZZ", name: "Midnight Jazz", venue: "Town Hall",
     category: "Concert", startsAt: "2031-06-11T18:30:00Z", priceMinor: 12500, seatsAvailable: 8 };
@@ -277,6 +290,7 @@ it("registers and signs in from a protected dashboard, lists events, and signs o
   expect(screen.getByRole("heading", { name: "Sign in" })).toBeTruthy();
 });
 
+// An expired session must send the viewer back to sign-in.
 it("clears an expired session when the API returns 401", async () => {
   sessionStorage.setItem("accessToken", "expired");
   vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json({}, { status: 401 })));
@@ -285,6 +299,7 @@ it("clears an expired session when the API returns 401", async () => {
   expect(sessionStorage.getItem("accessToken")).toBeNull();
 });
 
+// A successful purchase must display server inventory, including changes by other buyers.
 it("books the selected quantity for the chosen event and reloads its available seats", async () => {
   sessionStorage.setItem("accessToken", "fan-token");
   const jazz = { id: "jazz", code: "JAZZ", name: "Jazz Night", venue: "Hall", category: "Concert",

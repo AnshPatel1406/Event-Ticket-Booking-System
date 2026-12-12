@@ -1,3 +1,5 @@
+// Checks that receipt history belongs only to the signed-in buyer.
+// Vitest books through the events API and reads the private bookings endpoint.
 import { randomBytes } from "node:crypto";
 import request from "supertest";
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
@@ -19,10 +21,12 @@ afterAll(async () => {
   await db?.close();
 });
 
+// Receipt history must require a session, even for an empty result.
 it("requires authentication to view booking history", async () => {
   await request(app).get("/api/bookings/me").expect(401);
 });
 
+// Sharing an event must never let one buyer read another buyer's purchase.
 it("shows only the signed-in buyer's bookings when two buyers book the same event", async () => {
   const admin = await loginAs(app, db.pool, "admin");
   const event = { code: "LIVE", name: "Concert", venue: "Town Hall", category: "concert",

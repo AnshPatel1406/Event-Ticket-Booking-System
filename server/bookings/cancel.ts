@@ -1,6 +1,10 @@
+// Cancels a purchase and returns its tickets in one database statement.
+// Called by the bookings router after it identifies the signed-in buyer.
 import type { Pool } from "pg";
 
+// Separate unknown ownership from an ineligible receipt so the route can choose 404 or 409.
 export async function cancelBooking(pool: Pool, bookingId: string, buyerId: string) {
+  // Lock the event before checking the deadline; only a newly cancelled receipt restores seats.
   const result = await pool.query<{ owned: boolean; id: string | null }>(
     `WITH owned_event AS (
        SELECT e.id, e.starts_at, b.id AS booking_id FROM events e JOIN bookings b ON b.event_id = e.id

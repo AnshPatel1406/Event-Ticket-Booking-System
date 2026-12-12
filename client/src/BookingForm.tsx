@@ -1,3 +1,5 @@
+// Books tickets from an upcoming event card on the dashboard.
+// Posts to /api/events/:id/book and refreshes availability after a purchase or conflict.
 import { useState, type FormEvent } from "react";
 import type { UpcomingEvent } from "./EventCard";
 import { useBeforeStart } from "./useBeforeStart";
@@ -9,6 +11,7 @@ type BookingFormProps = {
   refresh: () => void;
 };
 
+// Use the event start time and inventory from the list to decide when booking is open.
 export function BookingForm({ event, token, signOut, refresh }: BookingFormProps) {
   const start = Date.parse(event.startsAt);
   const beforeStart = useBeforeStart(start, true);
@@ -19,6 +22,7 @@ export function BookingForm({ event, token, signOut, refresh }: BookingFormProps
 
   async function book(submit: FormEvent<HTMLFormElement>) {
     submit.preventDefault();
+    // Check the clock again on click in case a background tab delayed the deadline timer.
     if (pending || Date.now() >= start) return;
     setPending(true);
     setError("");
@@ -34,6 +38,7 @@ export function BookingForm({ event, token, signOut, refresh }: BookingFormProps
       if (!response.ok) {
         const problem = await response.json();
         setError(problem.error || "Could not book tickets.");
+        // Another buyer may have claimed the last seat since the card was loaded.
         if (response.status === 409) refresh();
         return;
       }
@@ -48,6 +53,7 @@ export function BookingForm({ event, token, signOut, refresh }: BookingFormProps
   }
 
   return <>
+    {/* A deadline can pass while the card stays open; sold-out events have no quantity form. */}
     {!beforeStart && <p role="status">Booking closed. This event has started.</p>}
     {beforeStart && event.seatsAvailable > 0 && <form onSubmit={book} aria-label={`Book ${event.name}`}
       className="mt-3 flex flex-wrap items-end gap-2">

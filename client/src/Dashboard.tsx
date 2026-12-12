@@ -1,3 +1,5 @@
+// Brings upcoming events, filters and management controls onto one screen.
+// App supplies the session; the events API supplies the list and allowed operations.
 import { useState } from "react";
 import { EventForm } from "./EventForm";
 import { EventSearch } from "./EventSearch";
@@ -8,11 +10,14 @@ import { useAuthenticatedList } from "./useAuthenticatedList";
 import { EventCard, type UpcomingEvent } from "./EventCard";
 import { BookingForm } from "./BookingForm";
 
+// Load GET /api/events or its search endpoint for the signed-in user.
 export function Dashboard({ token, signOut }: { token: string; signOut: () => void }) {
   const [query, setQuery] = useState("");
   const path = query ? "/api/events/search?" + query : "/api/events";
   const { items: events, headers, error, refresh } = useAuthenticatedList<UpcomingEvent>(path, token, signOut);
+  // Allow controls visibility; each write is still authorized independently by the API.
   const canManage = headers?.get("Allow")?.split(/,\s*/).includes("POST");
+  // One editor handles both a blank new event and an existing listing with live inventory.
   const [editor, setEditor] = useState<UpcomingEvent | "create" | null>(null);
   const [notice, setNotice] = useState("");
   function openEditor(target: UpcomingEvent | "create") {
@@ -20,6 +25,7 @@ export function Dashboard({ token, signOut }: { token: string; signOut: () => vo
     setEditor(target);
   }
 
+  // Reload the active search after changes so seat counts and matches come from the database.
   function eventListChanged(message: string) {
     setNotice(message);
     setEditor(null);

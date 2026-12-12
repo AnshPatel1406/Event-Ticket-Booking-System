@@ -1,3 +1,5 @@
+# Defines the development and test databases used by the npm database commands.
+# Use the README setup steps to start the service needed for each workflow.
 services:
   db:
     image: postgres:17-alpine
@@ -7,6 +9,7 @@ services:
       POSTGRES_PASSWORD: local_dev_only
     ports:
       - "127.0.0.1:55433:5432"
+    # Keep demo accounts and events across restarts of the development database.
     volumes:
       - tickets-data:/var/lib/postgresql/data
     healthcheck:
@@ -22,6 +25,7 @@ services:
       POSTGRES_PASSWORD: local_test_only
     ports:
       - "127.0.0.1:55432:5432"
+    # Test data lives in memory so it disappears when the container stops.
     tmpfs:
       - /var/lib/postgresql/data
     healthcheck:

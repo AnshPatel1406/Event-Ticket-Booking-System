@@ -1,6 +1,9 @@
+// Adds inventory from the admin controls on a dashboard card.
+// Posts the requested increment to /api/events/:id/add-seats.
 import { useState, type FormEvent } from "react";
 import type { UpcomingEvent } from "./EventCard";
 
+// Use the event ID from the list; ask the dashboard to refresh after a successful increment.
 export function AddSeatsForm({ event, token, signOut, onAdded }: {
   event: UpcomingEvent; token: string; signOut: () => void; onAdded: () => void;
 }) {
@@ -9,6 +12,7 @@ export function AddSeatsForm({ event, token, signOut, onAdded }: {
   const [error, setError] = useState("");
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    // An increment submitted twice would add seats twice.
     if (busy) return;
     setBusy(true);
     setError("");

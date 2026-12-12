@@ -1,6 +1,9 @@
+// Displays the registration and login forms linked from App.
+// Sends credentials to the public /api/auth routes.
 import { useState, type FormEvent } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 
+// Use the route to choose the form; after registration, carry the email back to sign-in.
 export function AuthScreen({ register = false, onLogin }: { register?: boolean; onLogin: (token: string) => void }) {
   const navigate = useNavigate();
   const location = useLocation();
@@ -10,6 +13,7 @@ export function AuthScreen({ register = false, onLogin }: { register?: boolean; 
   const [error, setError] = useState("");
   const title = register ? "Create account" : "Sign in";
 
+  // A new account still needs a successful login before App receives a token.
   async function submit(e: FormEvent) {
     e.preventDefault();
     setBusy(true);

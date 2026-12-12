@@ -1,8 +1,12 @@
+// Reserves tickets and writes the purchase receipt together.
+// Called by the event booking route with the verified buyer ID.
 import type { Pool } from "pg";
 
+// A single SQL statement rolls back the seat deduction if inserting the receipt fails.
 export async function reserveTickets(pool: Pool, eventId: string, buyerId: string, tickets: number) {
   // Only the updated event can supply the price and ID for the booking.
   const result = await pool.query<{ id: string | null; started: boolean }>(
+    // Competing updates wait for the same row, then recheck how many seats remain.
     `WITH reserved AS (
        UPDATE events SET seats_available = seats_available - $1
        WHERE id = $2 AND archived_at IS NULL AND starts_at > CURRENT_TIMESTAMP AND seats_available >= $1

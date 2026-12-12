@@ -1,5 +1,8 @@
+// Collects the filters used by the upcoming-events dashboard.
+// Dashboard sends the resulting query to GET /api/events/search.
 import { useState, type FormEvent } from "react";
 
+// Apply filters on submission so typing in a field does not reload the list.
 export function EventSearch({ apply }: { apply: (query: string) => void }) {
   const [error, setError] = useState("");
   function submit(e: FormEvent<HTMLFormElement>) {
@@ -21,6 +24,7 @@ export function EventSearch({ apply }: { apply: (query: string) => void }) {
       if (read(key)) query.set(key, read(key));
     }
     if (from) query.set("from", new Date(from + "T00:00:00").toISOString());
+    // Use next local midnight as the exclusive upper bound, even on a clock-change day.
     if (through) {
       const nextDay = new Date(through + "T00:00:00");
       nextDay.setDate(nextDay.getDate() + 1);

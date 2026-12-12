@@ -1,11 +1,15 @@
+// Collects event details for admin creation or editing on the dashboard.
+// Uses POST /api/events to create and PUT /api/events/:id to edit.
 import { useState, type FormEvent } from "react";
 import type { UpcomingEvent } from "./EventCard";
 
+// A local date input expects wall-clock digits without a UTC offset.
 function localStart(instant: string) {
   const date = new Date(instant);
   return new Date(date.getTime() - date.getTimezoneOffset() * 60_000).toISOString().slice(0, -1);
 }
 
+// Convert rupees to integer paise for exact stored prices; only creation sets initial stock.
 function eventPayload(fields: FormData, event?: UpcomingEvent) {
   const value = (name: string) => String(fields.get(name));
   const localTime = new Date(value("startsAt"));
@@ -19,6 +23,7 @@ function eventPayload(fields: FormData, event?: UpcomingEvent) {
   };
 }
 
+// Prefill an existing event for edits; a blank form creates a new listing.
 export function EventForm({ event, token, signOut, close, saved }: {
   event?: UpcomingEvent; token: string; signOut: () => void; close: () => void; saved: () => void;
 }) {

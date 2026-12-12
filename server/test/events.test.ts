@@ -1,3 +1,5 @@
+// Exercises the event lifecycle from admin setup through purchase and rollback.
+// Vitest sends HTTP requests and checks PostgreSQL for the resulting inventory and receipts.
 import { randomBytes } from "node:crypto";
 import type { ErrorRequestHandler } from "express";
 import request from "supertest";
@@ -28,6 +30,7 @@ function createEvent(authorization: string, body: typeof event) {
   return request(app).post("/api/events").set("Authorization", authorization).send(body);
 }
 
+// Dashboard write permissions must reflect the user's current database role.
 it("advertises event creation on the dashboard only for an admin", async () => {
   const admin = await loginAs(app, db.pool, "admin");
   const user = await loginAs(app, db.pool, "user");
@@ -40,6 +43,7 @@ const editedDetails = {
   startsAt: "2031-08-01T10:00:00.000Z", priceMinor: 18_000,
 };
 
+// --- Search: vary one field at a time to prove that every active filter applies. ---
 it("combines event search filters and enforces date and price boundaries", async () => {
   const admin = await loginAs(app, db.pool, "admin");
   const buyer = await loginAs(app, db.pool, "user");
@@ -69,6 +73,7 @@ it("combines event search filters and enforces date and price boundaries", async
   }
 });
 
+// Restocking must preserve capacity for cancellations and allow a sold-out event to reopen.
 it("allows only an admin to add seats and reopens a sold-out event for booking", async () => {
   const admin = await loginAs(app, db.pool, "admin");
   const buyer = await loginAs(app, db.pool, "user");
@@ -92,6 +97,7 @@ it("allows only an admin to add seats and reopens a sold-out event for booking",
   expect(list.body[0].seatsAvailable).toBe(4);
 });
 
+// Archiving closes new sales while leaving the original owner's cancellation right intact.
 it("lets only an admin delete an event while preserving receipts and owner cancellation", async () => {
   const admin = await loginAs(app, db.pool, "admin");
   const buyer = await loginAs(app, db.pool, "user");
@@ -112,6 +118,7 @@ it("lets only an admin delete an event while preserving receipts and owner cance
   await request(app).get("/api/events").set("Authorization", buyer).expect(200, []);
 });
 
+// Both anonymous and ordinary buyer edits must leave the stored details unchanged.
 it("forbids an anonymous or regular buyer from editing event details", async () => {
   const admin = await loginAs(app, db.pool, "admin");
   const buyer = await loginAs(app, db.pool, "user");
@@ -123,6 +130,7 @@ it("forbids an anonymous or regular buyer from editing event details", async () 
     .expect(200, [{ id: created.body.id, ...event }]);
 });
 
+// Conflicting codes must leave both event records intact.
 it("rejects an edit to a duplicate code and leaves both events intact", async () => {
   const admin = await loginAs(app, db.pool, "admin");
   const first = await createEvent(admin, event).expect(201);
@@ -137,6 +145,7 @@ it("rejects an edit to a duplicate code and leaves both events intact", async ()
   ]));
 });
 
+// A later price change applies only to new purchases.
 it("allows an admin edit and preserves receipts purchased before the price change", async () => {
   const admin = await loginAs(app, db.pool, "admin");
   const buyer = await loginAs(app, db.pool, "user");
@@ -155,16 +164,20 @@ it("allows an admin edit and preserves receipts purchased before the price chang
   ]));
 });
 
+// --- Creation: ordinary buyers must never be able to publish listings. ---
 it("forbids a regular user from creating an event", async () => {
   const body = { ...event, code: "DENIED-01" };
   await createEvent(await loginAs(app, db.pool, "user"), body).expect(403);
+  // Check storage directly for a write that might have happened before the error response.
   const saved = await db.pool.query("SELECT id FROM events WHERE code = $1", [body.code]);
   expect(saved.rows).toHaveLength(0);
 });
 
+// Admin creation must persist every field used to list and book the event.
 it("creates and persists the event for an admin", async () => {
   const response = await createEvent(await loginAs(app, db.pool, "admin"), event).expect(201);
   expect(response.body.id).toEqual(expect.any(String));
+  // Compare the database record rather than trusting only the response ID.
   const saved = await db.pool.query("SELECT * FROM events WHERE id = $1", [response.body.id]);
   expect(saved.rows).toHaveLength(1);
   expect(saved.rows[0]).toMatchObject({
@@ -173,6 +186,7 @@ it("creates and persists the event for an admin", async () => {
   });
 });
 
+// Reusing a code must preserve the first event's identity and inventory.
 it("rejects a duplicate event code and preserves the first event", async () => {
   const admin = await loginAs(app, db.pool, "admin");
   const first = { ...event, code: "DUP-01" };
@@ -180,10 +194,12 @@ it("rejects a duplicate event code and preserves the first event", async () => {
   const created = await createEvent(admin, first).expect(201);
   await createEvent(admin, second).expect(409, { error: "Event code already exists." });
 
+  // Read back the contested code to verify which event survived.
   const saved = await db.pool.query("SELECT id, name, seats_available FROM events WHERE code = $1", [first.code]);
   expect(saved.rows).toEqual([{ id: created.body.id, name: first.name, seats_available: first.seatsAvailable }]);
 });
 
+// Discovery must exclude events that have already started.
 it("lists only upcoming events for a signed-in user", async () => {
   const admin = await loginAs(app, db.pool, "admin");
   const now = Date.now();
@@ -198,6 +214,7 @@ it("lists only upcoming events for a signed-in user", async () => {
   expect(list.body).toEqual([{ id: created.body.id, ...future }]);
 });
 
+// --- Purchases: inventory and the saved receipt must agree after a successful sale. ---
 it("reserves two seats and saves a confirmed booking at the event price", async () => {
   const admin = await loginAs(app, db.pool, "admin");
   const created = await createEvent(admin, {
@@ -214,8 +231,10 @@ it("reserves two seats and saves a confirmed booking at the event price", async 
     .expect(201);
 
   expect(response.body.id).toEqual(expect.any(String));
+  // Inspect the remaining seats independently of the purchase response.
   const inventory = await db.pool.query("SELECT seats_available FROM events WHERE id = $1", [eventId]);
   expect(inventory.rows).toEqual([{ seats_available: 3 }]);
+  // Join the owner to the receipt to verify who paid the captured unit price.
   const saved = await db.pool.query(
     `SELECT b.*, u.email FROM bookings b JOIN users u ON u.id = b.user_id`,
   );
@@ -236,7 +255,9 @@ async function raceForLastSeat(eventId: string, buyers: string[]) {
   const gate = await db.pool.connect();
   let requests: Promise<request.Response>[] = [];
   try {
+    // Hold an event lock while both buyers reach the competing update.
     await gate.query("BEGIN");
+    // Use the event row as a gate so the race does not depend on request timing.
     await gate.query("SELECT id FROM events WHERE id = $1 FOR UPDATE", [eventId]);
     requests = buyers.map(async token => request(app)
       .post(`/api/events/${eventId}/book`)
@@ -252,9 +273,11 @@ async function raceForLastSeat(eventId: string, buyers: string[]) {
       );
       expect(waiting.rows).toHaveLength(buyers.length);
     }, { timeout: 3000 });
+    // Release the gate without modifying inventory so the buyers can finish.
     await gate.query("ROLLBACK");
     return Promise.all(requests);
   } catch (error) {
+    // On fixture failure, release waiting buyers before returning the connection.
     await gate.query("ROLLBACK");
     await Promise.allSettled(requests);
     throw error;
@@ -263,6 +286,7 @@ async function raceForLastSeat(eventId: string, buyers: string[]) {
   }
 }
 
+// Exactly one buyer may claim the final seat, even when both requests overlap.
 it("awards the last seat to exactly one of two concurrent buyers", async () => {
   const admin = await loginAs(app, db.pool, "admin");
   const created = await createEvent(admin, {
@@ -277,8 +301,10 @@ it("awards the last seat to exactly one of two concurrent buyers", async () => {
   const responses = await raceForLastSeat(eventId, buyers);
   expect(responses.map(response => response.status).sort()).toEqual([201, 409]);
   const winner = responses.findIndex(response => response.status === 201);
+  // Verify the winner exhausted inventory and the losing attempt did not oversell.
   const inventory = await db.pool.query("SELECT seats_available FROM events WHERE id = $1", [eventId]);
   expect(inventory.rows).toEqual([{ seats_available: 0 }]);
+  // Check the persisted receipt belongs to the buyer whose request succeeded.
   const saved = await db.pool.query(
     `SELECT b.id, b.event_id, b.tickets, b.status, u.email
      FROM bookings b JOIN users u ON u.id = b.user_id`,
@@ -294,6 +320,7 @@ it("awards the last seat to exactly one of two concurrent buyers", async () => {
 
 async function rejectBookingInsert() {
   // Report the uncommitted seat count before PostgreSQL rolls back the statement.
+  // Run a trigger before receipt insertion to inspect the deduction and force a rollback.
   await db.pool.query(`
     CREATE FUNCTION fail_booking_insert() RETURNS trigger LANGUAGE plpgsql AS $$
     DECLARE remaining integer;
@@ -306,6 +333,7 @@ async function rejectBookingInsert() {
       FOR EACH ROW EXECUTE FUNCTION fail_booking_insert();
   `);
   let insertError: unknown;
+  // Capture the injected database failure so the test can verify which operation failed.
   const captureError: ErrorRequestHandler = (error, _req, res, _next) => {
     insertError = error;
     res.sendStatus(500);
@@ -314,6 +342,7 @@ async function rejectBookingInsert() {
   return () => insertError;
 }
 
+// A failed insert must undo the preceding seat deduction in the same statement.
 it("rolls back the seat deduction when the booking insert fails", async () => {
   const admin = await loginAs(app, db.pool, "admin");
   const created = await createEvent(admin, {
@@ -333,8 +362,10 @@ it("rolls back the seat deduction when the booking insert fails", async () => {
     code: "P0001",
     message: "Forced booking failure with 3 seats remaining",
   });
+  // Read inventory after the failure to verify the database restored the original count.
   const inventory = await db.pool.query("SELECT seats_available FROM events WHERE id = $1", [eventId]);
   expect(inventory.rows).toEqual([{ seats_available: 5 }]);
+  // Look for a partial receipt even though the request returned an error.
   const saved = await db.pool.query("SELECT id FROM bookings");
   expect(saved.rows).toHaveLength(0);
 });

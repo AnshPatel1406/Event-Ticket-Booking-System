@@ -1,3 +1,5 @@
+// Displays one event from the dashboard's upcoming-events response.
+// Dashboard supplies the booking and management controls as children.
 import { type ReactNode } from "react";
 
 export type UpcomingEvent = {
@@ -7,6 +9,7 @@ export type UpcomingEvent = {
 
 const priceFormat = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR" });
 
+// Display API prices in rupees and start times in the viewer's local timezone.
 export function EventCard({ event, children }: { event: UpcomingEvent; children: ReactNode }) {
   const date = new Date(event.startsAt);
   return <li className="event-card">

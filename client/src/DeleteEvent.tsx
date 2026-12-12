@@ -1,6 +1,9 @@
+// Confirms removal of an event from the admin dashboard.
+// Sends DELETE /api/events/:id; receipts keep their archived event.
 import { useState } from "react";
 import type { UpcomingEvent } from "./EventCard";
 
+// Keep confirmation on the selected card so the admin can identify the affected event.
 export function DeleteEvent({ event, token, signOut, onDeleted }: {
   event: UpcomingEvent; token: string; signOut: () => void; onDeleted: () => void;
 }) {
@@ -17,6 +20,7 @@ export function DeleteEvent({ event, token, signOut, onDeleted }: {
         method: "DELETE", headers: { Authorization: "Bearer " + token },
       });
       if (response.status === 401) return signOut();
+      // A missing event is already off the list, so refresh even after a 404.
       if (!response.ok && response.status !== 404) {
         const problem = await response.json();
         setError(problem.error || "Could not delete the event.");

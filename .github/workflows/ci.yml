@@ -1,3 +1,5 @@
+# ENTRY POINT: GitHub Actions runs these checks on pushes and pull requests.
+# Uses a separate PostgreSQL service to exercise the same SQL as the local API.
 name: CI
 
 on: [push, pull_request]
