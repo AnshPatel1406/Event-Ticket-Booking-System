@@ -61,17 +61,18 @@ it("applies combined dashboard search filters and clears them", async () => {
   openDashboard();
   await screen.findByText(studioEvent.name);
   for (const [label, value] of Object.entries({
-    "Event name": "Jazz", "Filter by venue": "Hall", "Filter by category": "Music",
+    "Event name": "Jazz",
     "From date": "2031-06-08", "Through date": "2031-06-08", "Minimum price (₹)": "0", "Maximum price (₹)": "12.34",
   })) fireEvent.change(screen.getByLabelText(label), { target: { value } });
-  await user.click(screen.getByRole("button", { name: "Search events" }));
-  await screen.findByText("No upcoming events match your filters.");
+  await user.selectOptions(screen.getByRole("combobox", { name: "Filter by category" }), "Music");
+  await screen.findByText("No shows match these filters.");
+  expect(screen.getByRole("option", { name: "City Hall" })).toBeTruthy();
   const url = new URL(api.mock.calls[1][0], "http://localhost");
   expect(url.pathname).toBe("/api/events/search");
-  expect(Object.fromEntries(url.searchParams)).toEqual({ name: "Jazz", venue: "Hall", category: "Music",
+  expect(Object.fromEntries(url.searchParams)).toEqual({ name: "Jazz", category: "Music",
     from: new Date(2031, 5, 8).toISOString(), until: new Date(2031, 5, 9).toISOString(),
     minPriceMinor: "0", maxPriceMinor: "1234" });
-  await user.click(screen.getByRole("button", { name: "Clear filters" }));
+  await user.click(screen.getByRole("button", { name: "Show all events" }));
   await screen.findByText(studioEvent.name);
   expect(api.mock.calls[2][0]).toBe("/api/events");
 });

@@ -74,6 +74,26 @@ input { border: 1px solid #9ba99a; border-radius: 7px; padding: 12px 13px; backg
 .dashboard { max-width: 1080px; margin: 52px auto; padding: 0 24px; }
 .dashboard h1 { margin-bottom: 32px; }
 .notice { background: var(--paper); border: 1px dashed #a5b2a0; border-radius: 12px; padding: 32px; }
+.search-panel {
+  display: grid; gap: 8px 12px; margin-bottom: 18px; padding: 12px 16px;
+  background: var(--paper); border: 1px solid var(--line); border-radius: 10px;
+}
+.search-panel label { gap: 3px; min-width: 0; font-size: .83rem; }
+.search-panel input, .search-panel select {
+  width: 100%; min-width: 0; padding: 7px 9px; font: inherit;
+  color: var(--pine); background: var(--paper); border: 1px solid #9ba99a; border-radius: 6px;
+}
+.search-panel .primary { padding: 8px 12px; margin: 0; }
+.search-panel summary { width: fit-content; cursor: pointer; font-size: .88rem; }
+.search-ranges { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; margin-top: 8px; }
+.search-empty { text-align: center; }
+.search-empty h2 { font-size: 1.5rem; }
+.search-empty p { margin: 4px 0 12px; }
+@media (min-width: 520px) { .search-panel { grid-template-columns: repeat(2,minmax(0,1fr)); } }
+@media (min-width: 880px) {
+  .search-panel { grid-template-columns: repeat(3,minmax(0,1fr)) auto; }
+  .search-ranges { grid-template-columns: repeat(4,minmax(0,1fr)); }
+}
 /* Keep the date, event details and ticket actions in separate columns at desktop widths. */
 .event-card { display: grid; grid-template-columns: 96px 1fr auto; align-items: center; gap: 24px; padding: 22px; border: 1px solid var(--line); border-radius: 12px; background: var(--paper); }
 .date-block { display: grid; text-align: center; border-radius: 8px; background: var(--pine); color: #f6dda1; padding: 14px 6px; }

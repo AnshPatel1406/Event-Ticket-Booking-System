@@ -15,7 +15,14 @@ import { BookingForm } from "./BookingForm";
 export function Dashboard({ token, signOut }: { token: string; signOut: () => void }) {
   const [query, setQuery] = useState("");
   const path = query ? "/api/events/search?" + query : "/api/events";
-  const { items: events, headers, error, refresh } = useAuthenticatedList<UpcomingEvent>(path, token, signOut);
+  // Keep dropdown choices available even when a combination returns no shows.
+  const [catalog, setCatalog] = useState<UpcomingEvent[]>([]);
+  const { items, headers, error, refresh } = useAuthenticatedList<UpcomingEvent>(
+    path, token, signOut, query ? undefined : setCatalog,
+  );
+  // The API accepts partial venue searches; a dropdown selection identifies one venue.
+  const venue = new URLSearchParams(query).get("venue");
+  const events = items && venue ? items.filter(event => event.venue.toLowerCase() === venue.toLowerCase()) : items;
   // Allow controls visibility; each write is still authorized independently by the API.
   const canManage = headers?.get("Allow")?.split(/,\s*/).includes("POST");
   // One editor handles both a blank new event and an existing listing with live inventory.
@@ -34,7 +41,7 @@ export function Dashboard({ token, signOut }: { token: string; signOut: () => vo
 
   return <main className="dashboard">
     <h1>Upcoming events</h1>
-    <EventSearch apply={setQuery} />
+    <EventSearch apply={setQuery} catalog={catalog} />
     {canManage && <div className="mb-5">
       {editor ? <EventForm key={editor === "create" ? "create" : editor.id}
         event={editor === "create" ? undefined : editor} token={token} signOut={signOut}
@@ -44,7 +51,11 @@ export function Dashboard({ token, signOut }: { token: string; signOut: () => vo
     </div>}
     {error ? <div className="notice" role="alert">Could not load events. <button className="quiet" onClick={refresh}>Try again</button></div>
       : events === null ? <p className="notice" role="status">Loading events…</p>
-      : events.length === 0 ? <p className="notice">{query ? "No upcoming events match your filters." : "No upcoming events yet."}</p>
+      : events.length === 0 ? (query ? <section className="notice search-empty">
+          <h2 role="status">No shows match these filters.</h2>
+          <p>Try another venue or category, or widen your date and price ranges.</p>
+          <button type="reset" form="event-search" className="quiet">Show all events</button>
+        </section> : <p className="notice">No upcoming events yet.</p>)
       : <ul className="grid gap-4">{events.map(event => <EventCard key={event.id} event={event}>
           <BookingForm event={event} token={token} signOut={signOut} refresh={refresh} />
           {canManage && !editor && <div className="mt-3 flex flex-wrap gap-4">

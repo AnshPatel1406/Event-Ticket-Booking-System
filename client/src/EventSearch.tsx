@@ -2,9 +2,10 @@
 // Dashboard sends the resulting query to GET /api/events/search.
 import { useToast } from "./Toast";
 import { useState, type FormEvent } from "react";
+import type { UpcomingEvent } from "./EventCard";
 
 // Apply filters on submission so typing in a field does not reload the list.
-export function EventSearch({ apply }: { apply: (query: string) => void }) {
+export function EventSearch({ apply, catalog }: { apply: (query: string) => void; catalog: UpcomingEvent[] }) {
   const notify = useToast();
   const [error, setError] = useState("");
   function submit(e: FormEvent<HTMLFormElement>) {
@@ -39,20 +40,35 @@ export function EventSearch({ apply }: { apply: (query: string) => void }) {
     notify(query.size ? "Search filters applied." : "Showing all upcoming events.");
   }
 
-  return <form role="search" aria-label="Upcoming events" onSubmit={submit}
+  function options(field: "venue" | "category") {
+    const values = new Map(catalog.map(event => [event[field].toLowerCase(), event[field]]));
+    return [...values.values()].sort((a, b) => a.localeCompare(b)).map(value =>
+      <option key={value} value={value}>{value}</option>);
+  }
+
+  return <form id="event-search" role="search" aria-label="Upcoming events" onSubmit={submit}
     onReset={() => { setError(""); apply(""); notify("Filters cleared."); }}
-    className="mb-6 grid gap-4 rounded-xl border border-(--line) bg-(--paper) p-5 sm:grid-cols-2 lg:grid-cols-4">
+    className="search-panel">
     <label>Event name<input name="name" type="search" /></label>
-    <label>Filter by venue<input name="venue" type="search" /></label>
-    <label>Filter by category<input name="category" type="search" /></label>
-    <label>From date<input name="from" type="date" /></label>
-    <label>Through date<input name="through" type="date" /></label>
-    <label>Minimum price (₹)<input name="min" type="number" min="0" max="21474836.47" step="0.01" /></label>
-    <label>Maximum price (₹)<input name="max" type="number" min="0" max="21474836.47" step="0.01" /></label>
+    <label>Filter by venue<select name="venue" onChange={e => e.currentTarget.form?.requestSubmit()}>
+      <option value="">All venues</option>{options("venue")}
+    </select></label>
+    <label>Filter by category<select name="category" onChange={e => e.currentTarget.form?.requestSubmit()}>
+      <option value="">All categories</option>{options("category")}
+    </select></label>
     <div className="flex flex-wrap items-end gap-3">
       <button className="primary">Search events</button>
       <button type="reset" className="quiet">Clear filters</button>
     </div>
+    <details className="col-span-full">
+      <summary>Date &amp; price range</summary>
+      <div className="search-ranges">
+    <label>From date<input name="from" type="date" /></label>
+    <label>Through date<input name="through" type="date" /></label>
+    <label>Minimum price (₹)<input name="min" type="number" min="0" max="21474836.47" step="0.01" /></label>
+    <label>Maximum price (₹)<input name="max" type="number" min="0" max="21474836.47" step="0.01" /></label>
+      </div>
+    </details>
     {error && <p className="col-span-full" role="alert">{error}</p>}
   </form>;
 }
