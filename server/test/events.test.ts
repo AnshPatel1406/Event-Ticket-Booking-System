@@ -112,9 +112,11 @@ it("lets only an admin delete an event while preserving receipts and owner cance
   await request(app).get("/api/events").set("Authorization", buyer).expect(200, []);
   await request(app).post(path + "/book").set("Authorization", buyer).send({ tickets: 1 }).expect(409);
   await request(app).put(path).set("Authorization", admin).send(editedDetails).expect(404);
-  expect((await history()).body).toEqual(before);
+  const afterArchive = (await history()).body;
+  expect(afterArchive[0].confirmationRemainingMs).toBeLessThanOrEqual(before[0].confirmationRemainingMs);
+  expect(afterArchive).toEqual([{ ...before[0], confirmationRemainingMs: expect.any(Number) }]);
   await request(app).post(`/api/bookings/${booking.body.id}/cancel`).set("Authorization", buyer).expect(200);
-  expect((await history()).body).toEqual([{ ...before[0], status: "cancelled" }]);
+  expect((await history()).body).toEqual([{ ...before[0], status: "cancelled", confirmationRemainingMs: 0 }]);
   await request(app).get("/api/events").set("Authorization", buyer).expect(200, []);
 });
 
@@ -301,6 +303,19 @@ it("awards the last seat to exactly one of two concurrent buyers", async () => {
   const responses = await raceForLastSeat(eventId, buyers);
   expect(responses.map(response => response.status).sort()).toEqual([201, 409]);
   const winner = responses.findIndex(response => response.status === 201);
+  for (const [index, buyer] of buyers.entries()) {
+    const history = await request(app).get("/api/bookings/me").set("Authorization", buyer).expect(200);
+    expect(history.body).toHaveLength(1);
+    const item = history.body[0];
+    expect(item.status).toBe(index === winner ? "confirmed" : "rejected");
+    if (index === winner) {
+      expect(item.confirmationRemainingMs).toBeGreaterThan(0);
+      expect(item.confirmationRemainingMs).toBeLessThanOrEqual(30_000);
+    } else {
+      expect(item.totalMinor).toBe("0");
+      await request(app).post(`/api/bookings/${item.id}/cancel`).set("Authorization", buyer).expect(404);
+    }
+  }
   // Verify the winner exhausted inventory and the losing attempt did not oversell.
   const inventory = await db.pool.query("SELECT seats_available FROM events WHERE id = $1", [eventId]);
   expect(inventory.rows).toEqual([{ seats_available: 0 }]);

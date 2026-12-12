@@ -224,6 +224,26 @@ it("cancels only an upcoming confirmed receipt and shows the restored seats on r
   expect(fetchApi.mock.calls[3][0]).toBe("/api/events");
 });
 
+// An open receipt reveals its final confirmation at the end of the server's waiting period.
+it("shows the remaining confirmation window and keeps unsuccessful requests distinct", async () => {
+  vi.useFakeTimers();
+  sessionStorage.setItem("accessToken", "buyer");
+  const receipt = { id: "won", eventName: "Matinee", tickets: 1, totalMinor: "100",
+    startsAt: new Date(Date.now() + 60_000).toISOString(), status: "confirmed", confirmationRemainingMs: 30_000 };
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json([
+    receipt, { ...receipt, id: "lost", status: "rejected", totalMinor: "0", confirmationRemainingMs: 0 },
+  ])));
+  await act(async () => {
+    render(<MemoryRouter initialEntries={["/my-bookings"]}><App /></MemoryRouter>);
+  });
+  await act(() => vi.advanceTimersByTimeAsync(29_999));
+  expect(screen.getByText("Pending confirmation")).toBeTruthy();
+  expect(screen.getByText("Seats unavailable")).toBeTruthy();
+  await act(() => vi.advanceTimersByTimeAsync(1));
+  expect(screen.getByText("Confirmed")).toBeTruthy();
+  expect(screen.queryByText("Pending confirmation")).toBeNull();
+});
+
 // An open receipt must lose its cancellation action at the start instant.
 it("removes Cancel at the start instant while the receipt stays open", async () => {
   vi.useFakeTimers();
@@ -333,7 +353,7 @@ it("books the selected quantity for the chosen event and reloads its available s
   await user.click(card.getByRole("button", { name: "Book tickets" }));
 
   expect(await card.findByText("2 seats available")).toBeTruthy();
-  expect(screen.getByRole("status").textContent).toBe("Booked 3 tickets for Folk Night.");
+  expect(screen.getByRole("status").textContent).toBe("Reserved 3 tickets for Folk Night. See My Bookings for confirmation.");
   expect(screen.getByText("8 seats available")).toBeTruthy();
   const [url, options] = fetchApi.mock.calls[1];
   expect(url).toBe("/api/events/folk/book");

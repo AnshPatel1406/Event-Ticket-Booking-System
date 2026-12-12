@@ -101,6 +101,8 @@ input { border: 1px solid #9ba99a; border-radius: 7px; padding: 12px 13px; backg
 .receipt-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
 .receipt-status { border-radius: 24px; padding: 4px 12px; font-size: .85rem; font-weight: 650; }
 .receipt-status[data-status="confirmed"] { background: #dcebdc; color: #254832; }
+.receipt-status[data-status="pending"] { background: #f7e8ba; color: #634714; }
+.receipt-status[data-status="rejected"] { background: #f5ded7; color: #7a312b; }
 .receipt-status[data-status="cancelled"] { background: #eee4df; color: #6e473a; }
 .manage-event { margin-top: 14px; }
 .manage-event summary { width: fit-content; cursor: pointer; font-size: .9rem; font-weight: 650; }

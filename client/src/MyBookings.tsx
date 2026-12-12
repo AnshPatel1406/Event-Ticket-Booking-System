@@ -1,7 +1,7 @@
 // Shows the signed-in buyer's receipts and eligible cancellation controls.
 // App mounts this screen for the My Bookings route.
 import { useToast } from "./Toast";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useBeforeStart } from "./useBeforeStart";
 import { useAuthenticatedList } from "./useAuthenticatedList";
 
@@ -11,7 +11,8 @@ type Receipt = {
   startsAt: string;
   tickets: number;
   totalMinor: string;
-  status: "confirmed" | "cancelled";
+  status: "confirmed" | "cancelled" | "rejected";
+  confirmationRemainingMs?: number;
 };
 
 // Keep totals as large integers until display so even the last paise remains exact.
@@ -32,6 +33,11 @@ function ReceiptStatus({ receipt, token, signOut, refresh }: {
   const start = Date.parse(receipt.startsAt);
   const confirmed = receipt.status === "confirmed" && !cancelled;
   const beforeStart = useBeforeStart(start, confirmed);
+  // Anchor the database's remaining duration once per response, including after a reload.
+  const confirmationAt = useMemo(() => Date.now() + (receipt.confirmationRemainingMs ?? 0), [receipt]);
+  const awaiting = useBeforeStart(confirmationAt, confirmed && !!receipt.confirmationRemainingMs);
+  const status = confirmed ? (awaiting ? "pending" : "confirmed") : cancelled ? "cancelled" : receipt.status;
+  const labels = { pending: "Pending confirmation", confirmed: "Confirmed", rejected: "Seats unavailable", cancelled: "Cancelled" };
 
   async function cancel() {
     if (pending || !confirmed) return;
@@ -60,7 +66,7 @@ function ReceiptStatus({ receipt, token, signOut, refresh }: {
   }
 
   return <div className="receipt-actions">
-    <p className="receipt-status" data-status={confirmed ? "confirmed" : "cancelled"} aria-live="polite">{confirmed ? "Confirmed" : "Cancelled"}</p>
+    <p className="receipt-status" data-status={status} aria-live="polite">{labels[status]}</p>
     {beforeStart && <button className="quiet" disabled={pending} onClick={cancel}>
       {pending ? "Cancelling…" : "Cancel"}
     </button>}
@@ -89,7 +95,7 @@ export function MyBookings({ token, signOut }: { token: string; signOut: () => v
                 <h2>{receipt.eventName}</h2>
                 <p>{receipt.tickets} {receipt.tickets === 1 ? "ticket" : "tickets"}</p>
               </div>
-              <div><p className="category">Purchase total</p><strong>{purchaseTotal(receipt.totalMinor)}</strong></div>
+              <div><p className="category">{receipt.status === "rejected" ? "Amount charged" : "Purchase total"}</p><strong>{purchaseTotal(receipt.totalMinor)}</strong></div>
               <ReceiptStatus receipt={receipt} token={token} signOut={signOut} refresh={refresh} />
             </div>
           </li>;

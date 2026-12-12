@@ -41,7 +41,7 @@ export function BookingForm({ event, token, signOut, refresh }: BookingFormProps
         return;
       }
       setQuantity("1");
-      notify(`Booked ${tickets} ${tickets === 1 ? "ticket" : "tickets"} for ${event.name}.`);
+      notify(`Reserved ${tickets} ${tickets === 1 ? "ticket" : "tickets"} for ${event.name}. See My Bookings for confirmation.`);
       refresh();
     } catch {
       notify("Could not confirm the booking. Check your bookings before trying again.", "error");
