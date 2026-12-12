@@ -33,10 +33,10 @@ function AppRoutes() {
   return <>
     <header className="site-header flex flex-wrap items-center justify-between gap-4">
       <span className="brand flex items-center gap-3"><i className="brand-icon" aria-hidden="true" />Box Office</span>
-      {token && <nav aria-label="Account" className="flex flex-wrap items-center gap-4">
-        <NavLink className="quiet" to="/dashboard">Upcoming events</NavLink>
-        <NavLink className="quiet" to="/my-bookings">My Bookings</NavLink>
-        <button className="quiet" onClick={() => signOut(false)}>Sign out</button>
+      {token && <nav aria-label="Account" className="account-nav">
+        <NavLink to="/dashboard">Upcoming events</NavLink>
+        <NavLink to="/my-bookings">My Bookings</NavLink>
+        <button onClick={() => signOut(false)}>Sign out</button>
       </nav>}
     </header>
     <Routes>

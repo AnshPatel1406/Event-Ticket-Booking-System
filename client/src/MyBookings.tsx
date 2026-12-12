@@ -59,8 +59,8 @@ function ReceiptStatus({ receipt, token, signOut, refresh }: {
     }
   }
 
-  return <div>
-    <p aria-live="polite">{confirmed ? "Confirmed" : "Cancelled"}</p>
+  return <div className="receipt-actions">
+    <p className="receipt-status" data-status={confirmed ? "confirmed" : "cancelled"} aria-live="polite">{confirmed ? "Confirmed" : "Cancelled"}</p>
     {beforeStart && <button className="quiet" disabled={pending} onClick={cancel}>
       {pending ? "Cancelling…" : "Cancel"}
     </button>}
@@ -76,12 +76,23 @@ export function MyBookings({ token, signOut }: { token: string; signOut: () => v
     {error ? <div className="notice" role="alert">Could not load bookings. <button className="quiet" onClick={refresh}>Try again</button></div>
       : receipts === null ? <p className="notice" role="status">Loading bookings…</p>
       : receipts.length === 0 ? <p className="notice">You have no bookings yet.</p>
-      : <ul className="grid gap-4">{receipts.map(receipt => <li key={receipt.id}
-          className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-(--line) bg-(--paper) p-5">
-          <div><h2 className="text-2xl">{receipt.eventName}</h2>
-            <p>{receipt.tickets} {receipt.tickets === 1 ? "ticket" : "tickets"}</p></div>
-          <div><p className="category">Purchase total</p><strong>{purchaseTotal(receipt.totalMinor)}</strong></div>
-          <ReceiptStatus receipt={receipt} token={token} signOut={signOut} refresh={refresh} />
-        </li>)}</ul>}
+      : <ul className="grid gap-4">{receipts.map(receipt => {
+          const date = new Date(receipt.startsAt);
+          return <li key={receipt.id} className="receipt">
+            <time className="receipt-stub" dateTime={receipt.startsAt}>
+              <span>{date.toLocaleDateString(undefined, { month: "short" })}</span>
+              <strong>{date.getDate()}</strong>
+              <span>{date.getFullYear()}</span>
+            </time>
+            <div className="receipt-body">
+              <div className="receipt-show">
+                <h2>{receipt.eventName}</h2>
+                <p>{receipt.tickets} {receipt.tickets === 1 ? "ticket" : "tickets"}</p>
+              </div>
+              <div><p className="category">Purchase total</p><strong>{purchaseTotal(receipt.totalMinor)}</strong></div>
+              <ReceiptStatus receipt={receipt} token={token} signOut={signOut} refresh={refresh} />
+            </div>
+          </li>;
+        })}</ul>}
   </main>;
 }

@@ -58,13 +58,18 @@ export function Dashboard({ token, signOut }: { token: string; signOut: () => vo
         </section> : <p className="notice">No upcoming events yet.</p>)
       : <ul className="grid gap-4">{events.map(event => <EventCard key={event.id} event={event}>
           <BookingForm event={event} token={token} signOut={signOut} refresh={refresh} />
-          {canManage && !editor && <div className="mt-3 flex flex-wrap gap-4">
-            <AddSeatsForm event={event} token={token} signOut={signOut}
-              onAdded={() => eventListChanged(`Seats added to ${event.name}.`)} />
-            <button className="quiet" onClick={() => openEditor(event)}>Edit event</button>
-            <DeleteEvent event={event} token={token} signOut={signOut}
-              onDeleted={() => eventListChanged(`${event.name} removed from upcoming events.`)} />
-          </div>}
+          {canManage && !editor && <details className="manage-event">
+            <summary>Manage event</summary>
+            <div className="manage-actions">
+              <button className="quiet" onClick={() => openEditor(event)}>Edit event</button>
+              <AddSeatsForm event={event} token={token} signOut={signOut}
+                onAdded={() => eventListChanged(`Seats added to ${event.name}.`)} />
+              <div className="manage-delete">
+                <DeleteEvent event={event} token={token} signOut={signOut}
+                  onDeleted={() => eventListChanged(`${event.name} removed from upcoming events.`)} />
+              </div>
+            </div>
+          </details>}
         </EventCard>)}</ul>}
   </main>;
 }

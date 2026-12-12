@@ -99,6 +99,9 @@ it("lets an admin create and edit an event on the dashboard", async () => {
   }
   await user.click(screen.getByRole("button", { name: "Save event" }));
   await screen.findByRole("heading", { name: studioEvent.name });
+  const manage = screen.getByText("Manage event");
+  expect(manage.closest("details")?.open).toBe(false);
+  await user.click(manage);
   await user.click(screen.getByRole("button", { name: "Edit event" }));
   const name = screen.getByLabelText("Name") as HTMLInputElement;
   expect(name.value).toBe(studioEvent.name);
@@ -127,6 +130,7 @@ it("hides event management controls from a regular user", async () => {
   openDashboard();
   await screen.findByRole("heading", { name: studioEvent.name });
   expect(screen.queryByRole("button", { name: "Create event" })).toBeNull();
+  expect(screen.queryByText("Manage event")).toBeNull();
   expect(screen.queryByRole("button", { name: "Edit event" })).toBeNull();
   expect(screen.queryByRole("button", { name: "Delete event" })).toBeNull();
   expect(screen.queryByRole("button", { name: "Add seats" })).toBeNull();
@@ -143,6 +147,7 @@ it("lets an admin add seats to a sold-out event and restores its booking control
   const user = userEvent.setup();
   openDashboard();
   await screen.findByText("Sold out");
+  await user.click(screen.getByText("Manage event"));
   expect(screen.queryByRole("button", { name: "Book tickets" })).toBeNull();
   const input = screen.getByRole("spinbutton", { name: "Seats to add" });
   await user.type(input, "1.5");
@@ -173,6 +178,7 @@ it("lets an admin delete the selected event after confirmation", async () => {
   const user = userEvent.setup();
   openDashboard();
   const [, card] = await screen.findAllByRole("listitem");
+  await user.click(within(card).getByText("Manage event"));
   await user.click(within(card).getByRole("button", { name: "Delete event" }));
   expect(fetchApi).toHaveBeenCalledTimes(1);
   await user.click(within(card).getByRole("button", { name: "Confirm delete" }));
@@ -203,6 +209,8 @@ it("cancels only an upcoming confirmed receipt and shows the restored seats on r
   await screen.findByText("3 seats available");
   await user.click(screen.getByRole("link", { name: "My Bookings" }));
   const [eligible] = await screen.findAllByRole("listitem");
+  expect(within(eligible).getByRole("time").getAttribute("datetime")).toBe(startsAt);
+  expect(screen.getByRole("link", { name: "My Bookings", current: "page" })).toBeTruthy();
   expect(screen.getAllByRole("button", { name: "Cancel" })).toHaveLength(1);
   await user.click(within(eligible).getByRole("button", { name: "Cancel" }));
   expect(await within(eligible).findByText("Cancelled")).toBeTruthy();
@@ -239,8 +247,8 @@ it("opens the signed-in buyer's receipts from the dashboard", async () => {
   const fetchApi = vi.fn()
     .mockResolvedValueOnce(Response.json([]))
     .mockResolvedValueOnce(Response.json([
-      { id: "a", eventName: "Jazz Night", tickets: 2, totalMinor: "25050", status: "confirmed" },
-      { id: "b", eventName: "Folk Night", tickets: 1, totalMinor: "9007199254740993", status: "cancelled" },
+      { id: "a", eventName: "Jazz Night", tickets: 2, totalMinor: "25050", status: "confirmed", startsAt: studioEvent.startsAt },
+      { id: "b", eventName: "Folk Night", tickets: 1, totalMinor: "9007199254740993", status: "cancelled", startsAt: studioEvent.startsAt },
     ]));
   vi.stubGlobal("fetch", fetchApi);
   openDashboard();
