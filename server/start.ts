@@ -4,7 +4,7 @@ import { createApp } from "./app.ts";
 import { signingKey } from "./auth/token.ts";
 import { openDatabase } from "./database.ts";
 import { createServer } from "node:http";
-import { createServer as createViteServer, type ViteDevServer } from "vite";
+import type { ViteDevServer } from "vite";
 
 // Reading HOST and PORT and then Validating the PORT  
 const host = process.env.HOST ?? "127.0.0.1";
@@ -39,15 +39,17 @@ try {
   });
   const apiHost = host.includes(":") ? `[${host}]` : host;
   const apiUrl = `http://${apiHost}:${port}`;
-  // Forward /api to this Express instance even when the developer overrides HOST or PORT.
-  frontend = await createViteServer({
-    configFile: "client/vite.config.ts",
-    server: { proxy: { "/api": apiUrl } },
-  });
-  // Vite can choose another port if its default is busy. Its URL is ready after listen() resolves.
-  await frontend.listen();
+  // EC2 can install production dependencies only; Vite is needed just for local development.
+  if (!process.argv.includes("--api-only")) {
+    const { createServer: createViteServer } = await import("vite");
+    frontend = await createViteServer({
+      configFile: "client/vite.config.ts",
+      server: { proxy: { "/api": apiUrl } },
+    });
+    await frontend.listen();
+  }
   console.log(`API listening on ${apiUrl}`);
-  console.log(`Local frontend: ${frontend.resolvedUrls!.local[0]}`);
+  if (frontend) console.log(`Local frontend: ${frontend.resolvedUrls!.local[0]}`);
   process.once("SIGINT", shutdown);
   process.once("SIGTERM", shutdown);
 } catch (error) {

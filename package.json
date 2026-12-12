@@ -12,6 +12,7 @@
     "db:migrate": "node --env-file-if-exists=.env server/scripts/migrate.ts",
     "admin:create": "node --env-file-if-exists=.env server/scripts/create-admin.ts",
     "start": "node --env-file-if-exists=.env server/start.ts",
+    "start:api": "node --env-file-if-exists=.env server/start.ts --api-only",
     "dev:web": "vite --config client/vite.config.ts",
     "build:web": "vite build --config client/vite.config.ts",
     "test": "vitest run",
