@@ -5,37 +5,27 @@ import type { Pool } from "pg";
 import { requireAuth } from "../auth/require-auth.ts";
 import { reserveTickets } from "../bookings/reserve.ts";
 import { addSeats } from "./add-seats.ts";
-import { searchParameters } from "./search.ts";
+import { eventDetails, positiveQuantity, validCount } from "./input.ts";
+import { listUpcomingEvents, searchParameters } from "./search.ts";
 
-// Match PostgreSQL's integer range; zero is valid for a free or sold-out event.
-function validCount(value: unknown): value is number {
-  return typeof value === "number" && Number.isInteger(value) && value >= 0 && value <= 2147483647;
-}
-
-function positiveQuantity(value: unknown): value is number {
-  return validCount(value) && value > 0;
-}
-
-// Require complete event details for creation and replacement edits.
-function eventDetails(body: Record<string, unknown> | null | undefined) {
-  const { code, name, venue, category, startsAt, priceMinor } = body ?? {};
-  if (typeof code !== "string" || !code.trim() || typeof name !== "string" || !name.trim()
-      || typeof venue !== "string" || !venue.trim() || typeof category !== "string" || !category.trim()
-      || typeof startsAt !== "string" || !Number.isFinite(Date.parse(startsAt)) || !validCount(priceMinor)) {
-    return null;
-  }
-  return [code.trim(), name.trim(), venue.trim(), category.trim(), new Date(startsAt), priceMinor];
+// Only the event code constraint maps to a duplicate-code response.
+function isDuplicateEventCode(error: unknown) {
+  if (!(error instanceof Error)) return false;
+  if (!("code" in error) || error.code !== "23505") return false;
+  return "constraint" in error && error.constraint === "events_code_key";
 }
 
 // Share authentication across all event routes and check the admin role only where needed.
 export function createEventsRouter(pool: Pool) {
   const router = Router();
   router.use(requireAuth);
+
   async function isAdmin(userId: string) {
     // Read the current role on each check so a demotion applies to an existing session.
     const account = await pool.query("SELECT role FROM users WHERE id = $1", [userId]);
     return account.rows[0]?.role === "admin";
   }
+
   // Block non-admin requests before validating or writing event details.
   const requireAdmin: RequestHandler = async (_req, res, next) => {
     if (!(await isAdmin(res.locals.userId))) {
@@ -52,25 +42,12 @@ export function createEventsRouter(pool: Pool) {
       res.status(400).json({ error: "Invalid event search range or filter." });
       return;
     }
-    // --- Discovery: bind optional filters and keep archived or started events out of results. ---
-    const result = await pool.query(
-      `SELECT id, code, name, venue, category, starts_at AS "startsAt",
-              price_minor AS "priceMinor", seats_available AS "seatsAvailable"
-       FROM events
-       WHERE archived_at IS NULL AND starts_at > CURRENT_TIMESTAMP
-         AND ($1::text IS NULL OR strpos(lower(name), lower($1)) > 0)
-         AND ($2::text IS NULL OR strpos(lower(venue), lower($2)) > 0)
-         AND ($3::text IS NULL OR lower(category) = lower($3))
-         AND ($4::timestamptz IS NULL OR starts_at >= $4)
-         AND ($5::timestamptz IS NULL OR starts_at < $5)
-         AND ($6::integer IS NULL OR price_minor >= $6)
-         AND ($7::integer IS NULL OR price_minor <= $7)
-       ORDER BY starts_at, id`, params,
-    );
+    const events = await listUpcomingEvents(pool, params);
     // The dashboard reads Allow to decide whether to display admin controls.
     res.set("Allow", await isAdmin(res.locals.userId) ? "GET, HEAD, POST" : "GET, HEAD");
-    res.set("Cache-Control", "private, no-store").json(result.rows);
+    res.set("Cache-Control", "private, no-store").json(events);
   });
+
   // POST /api/events (admin). 201 created; 400 invalid details; 401/403 access; 409 duplicate.
   router.post("/", requireAdmin, async (req, res) => {
     const details = eventDetails(req.body);
@@ -112,8 +89,7 @@ export function createEventsRouter(pool: Pool) {
       }
       res.json(updated.rows[0]);
     } catch (error) {
-      if (error instanceof Error && "constraint" in error && error.constraint === "events_code_key"
-          && "code" in error && error.code === "23505") {
+      if (isDuplicateEventCode(error)) {
         res.status(409).json({ error: "Event code already exists." });
         return;
       }

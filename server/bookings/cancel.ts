@@ -7,7 +7,8 @@ export async function cancelBooking(pool: Pool, bookingId: string, buyerId: stri
   // Lock the event before checking the deadline; only a newly cancelled receipt restores seats.
   const result = await pool.query<{ owned: boolean; id: string | null }>(
     `WITH owned_event AS (
-       SELECT e.id, e.starts_at, b.id AS booking_id FROM events e JOIN bookings b ON b.event_id = e.id
+       SELECT e.id, e.starts_at, b.id AS booking_id
+       FROM events e JOIN bookings b ON b.event_id = e.id
        WHERE b.id = CASE WHEN pg_input_is_valid($1, 'uuid') THEN $1::uuid END
          AND b.user_id = $2
        FOR UPDATE OF e
@@ -17,6 +18,7 @@ export async function cancelBooking(pool: Pool, bookingId: string, buyerId: stri
          AND b.status = 'confirmed' AND e.starts_at > clock_timestamp()
        RETURNING b.id, b.event_id, b.tickets
      ), restored AS (
+       -- A repeat cancellation produces no cancelled row, so it returns no seats.
        UPDATE events e SET seats_available = e.seats_available + c.tickets
        FROM cancelled c WHERE e.id = c.event_id RETURNING c.id
      )
