@@ -4,6 +4,7 @@
 
 - [Live application](https://event-ticket-booking-system-m813.vercel.app/) — create a buyer account to try the booking flow.
 - [Public AWS API](https://ansh-event-ticket-api.duckdns.org/api/events) — a signed-out request returns `401 Unauthorized`.
+- [Assessment test report](TEST_REPORT.md) — all 52 test results, timings, and commands to reproduce the run.
 
 
 ## Deployment Summary
