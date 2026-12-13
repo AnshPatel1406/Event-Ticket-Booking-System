@@ -6,20 +6,24 @@ import { openDatabase } from "./database.ts";
 import { createServer } from "node:http";
 import type { ViteDevServer } from "vite";
 
-// Reading HOST and PORT and then Validating the PORT  
+// Bind to loopback by default so Caddy can serve the API over HTTPS on EC2.
 const host = process.env.HOST ?? "127.0.0.1";
 const port = Number(process.env.PORT ?? 3000);
 if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error("Invalid PORT.");
 
-// Validates short or missing JWT_SECRET before login 
-// if in case , the server stops at boot
+// Fail at startup if the server cannot sign sessions.
 signingKey();
 
-// call openDatabase() for pg connection pool 
-// and run SELECT 1 to prove DB is reachable
 const pool = openDatabase();
 const server = createServer(createApp(pool));
 let frontend: ViteDevServer | undefined;
+
+async function listenForRequests() {
+  await new Promise<void>((resolve, reject) => {
+    server.once("error", reject);
+    server.listen(port, host, resolve);
+  });
+}
 
 // Stop forwarding browser requests, then let active API requests finish before closing PostgreSQL.
 async function shutdown() {
@@ -32,11 +36,9 @@ async function shutdown() {
 }
 
 try {
+  // Start accepting requests only after PostgreSQL answers.
   await pool.query("SELECT 1");
-  await new Promise<void>((resolve, reject) => {
-    server.once("error", reject);
-    server.listen(port, host, resolve);
-  });
+  await listenForRequests();
   const apiHost = host.includes(":") ? `[${host}]` : host;
   const apiUrl = `http://${apiHost}:${port}`;
   // EC2 can install production dependencies only; Vite is needed just for local development.

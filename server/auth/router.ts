@@ -7,6 +7,11 @@ import type { Pool } from "pg";
 
 const invalidCredentials = { error: "Invalid email or password." };
 
+// Registration and login must identify the same account regardless of case or outer spaces.
+function normalizeEmail(email: string) {
+  return email.trim().toLowerCase();
+}
+
 // Use the same account store for registration and credential checks.
 export function createAuthRouter(pool: Pool) {
   const router = Router();
@@ -28,7 +33,7 @@ export function createAuthRouter(pool: Pool) {
       `INSERT INTO users (email, password_hash) VALUES ($1, $2)
        ON CONFLICT (email) DO NOTHING
        RETURNING id, email, role`,
-      [email.trim().toLowerCase(), hash],
+      [normalizeEmail(email), hash],
     );
     if (result.rows.length === 0) {
       res.status(409).json({ error: "Email already registered." });
@@ -45,9 +50,10 @@ export function createAuthRouter(pool: Pool) {
       return;
     }
     // Look up the normalized email and compare against the saved hash rather than storing passwords.
-    const result = await pool.query("SELECT id, password_hash FROM users WHERE email = $1", [
-      email.trim().toLowerCase(),
-    ]);
+    const result = await pool.query(
+      "SELECT id, password_hash FROM users WHERE email = $1",
+      [normalizeEmail(email)],
+    );
     const user = result.rows[0];
     if (!user || !(await bcrypt.compare(password, user.password_hash))) {
       res.status(401).json(invalidCredentials);

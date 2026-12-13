@@ -24,7 +24,8 @@ try {
     // An existing email is safe to reuse only if both its role and password match.
     const existing = await pool.query("SELECT role, password_hash FROM users WHERE email = $1", [email]);
     const account = existing.rows[0];
-    if (account?.role !== "admin" || !(await bcrypt.compare(password, account.password_hash))) {
+    const matchesAdmin = account?.role === "admin" && await bcrypt.compare(password, account.password_hash);
+    if (!matchesAdmin) {
       throw new Error("Email in use. Choose another demo email or use the existing admin credentials.");
     }
     console.log("Demo admin already configured.");
