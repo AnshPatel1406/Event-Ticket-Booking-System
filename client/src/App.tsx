@@ -29,7 +29,22 @@ function AppRoutes() {
     notify("Signed in.");
   }
 
-  const dashboard = <Navigate to="/dashboard" replace />;
+  // Each session gets its own routes; unknown URLs go to the appropriate landing page.
+  let pages;
+  if (token) {
+    pages = <Routes>
+      <Route path="/dashboard" element={<Dashboard token={token} signOut={signOut} />} />
+      <Route path="/my-bookings" element={<MyBookings token={token} signOut={signOut} />} />
+      <Route path="*" element={<Navigate to="/dashboard" replace />} />
+    </Routes>;
+  } else {
+    pages = <Routes>
+      <Route path="/register" element={<AuthScreen key="register" register onLogin={signIn} />} />
+      <Route path="/login" element={<AuthScreen key="login" onLogin={signIn} />} />
+      <Route path="*" element={<Navigate to="/login" replace />} />
+    </Routes>;
+  }
+
   return <>
     <header className="site-header flex flex-wrap items-center justify-between gap-4">
       <span className="brand flex items-center gap-3"><i className="brand-icon" aria-hidden="true" />Box Office</span>
@@ -39,12 +54,6 @@ function AppRoutes() {
         <button onClick={() => signOut(false)}>Sign out</button>
       </nav>}
     </header>
-    <Routes>
-      <Route path="/register" element={token ? dashboard : <AuthScreen key="register" register onLogin={signIn} />} />
-      <Route path="/login" element={token ? dashboard : <AuthScreen key="login" onLogin={signIn} />} />
-      <Route path="/dashboard" element={token ? <Dashboard token={token} signOut={signOut} /> : <Navigate to="/login" replace />} />
-      <Route path="/my-bookings" element={token ? <MyBookings token={token} signOut={signOut} /> : <Navigate to="/login" replace />} />
-      <Route path="*" element={<Navigate to={token ? "/dashboard" : "/login"} replace />} />
-    </Routes>
+    {pages}
   </>;
 }

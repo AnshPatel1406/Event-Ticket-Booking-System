@@ -4,6 +4,14 @@ import { useToast } from "./Toast";
 import { useState, type FormEvent } from "react";
 import type { UpcomingEvent } from "./EventCard";
 
+type EventFormProps = {
+  event?: UpcomingEvent;
+  token: string;
+  signOut: () => void;
+  close: () => void;
+  saved: () => void;
+};
+
 // A local date input expects wall-clock digits without a UTC offset.
 function localStart(instant: string) {
   const date = new Date(instant);
@@ -16,18 +24,17 @@ function eventPayload(fields: FormData, event?: UpcomingEvent) {
   const localTime = new Date(value("startsAt"));
   // An unchanged local time can refer to two instants during the autumn clock change.
   const unchangedTime = event && new Date(localStart(event.startsAt)).getTime() === localTime.getTime();
-  return {
+  const details = {
     code: value("code"), name: value("name"), venue: value("venue"), category: value("category"),
     startsAt: unchangedTime ? event.startsAt : localTime.toISOString(),
     priceMinor: Math.round(Number(value("price")) * 100),
-    ...(event ? {} : { seatsAvailable: Number(value("seats")) }),
   };
+  if (event) return details;
+  return { ...details, seatsAvailable: Number(value("seats")) };
 }
 
 // Prefill an existing event for edits; a blank form creates a new listing.
-export function EventForm({ event, token, signOut, close, saved }: {
-  event?: UpcomingEvent; token: string; signOut: () => void; close: () => void; saved: () => void;
-}) {
+export function EventForm({ event, token, signOut, close, saved }: EventFormProps) {
   const [busy, setBusy] = useState(false);
   const notify = useToast();
   async function submit(e: FormEvent<HTMLFormElement>) {

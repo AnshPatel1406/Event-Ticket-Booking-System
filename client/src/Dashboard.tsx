@@ -11,6 +11,28 @@ import { useAuthenticatedList } from "./useAuthenticatedList";
 import { EventCard, type UpcomingEvent } from "./EventCard";
 import { BookingForm } from "./BookingForm";
 
+// Admin controls belong to one event; the dashboard reloads the list after a change.
+function ManageEvent({ event, token, signOut, onEdit, onChanged }: {
+  event: UpcomingEvent;
+  token: string;
+  signOut: () => void;
+  onEdit: () => void;
+  onChanged: (message: string) => void;
+}) {
+  return <details className="manage-event">
+    <summary>Manage event</summary>
+    <div className="manage-actions">
+      <button className="quiet" onClick={onEdit}>Edit event</button>
+      <AddSeatsForm event={event} token={token} signOut={signOut}
+        onAdded={() => onChanged(`Seats added to ${event.name}.`)} />
+      <div className="manage-delete">
+        <DeleteEvent event={event} token={token} signOut={signOut}
+          onDeleted={() => onChanged(`${event.name} removed from upcoming events.`)} />
+      </div>
+    </div>
+  </details>;
+}
+
 // Load GET /api/events or its search endpoint for the signed-in user.
 export function Dashboard({ token, signOut }: { token: string; signOut: () => void }) {
   const [query, setQuery] = useState("");
@@ -28,15 +50,34 @@ export function Dashboard({ token, signOut }: { token: string; signOut: () => vo
   // One editor handles both a blank new event and an existing listing with live inventory.
   const [editor, setEditor] = useState<UpcomingEvent | "create" | null>(null);
   const notify = useToast();
-  function openEditor(target: UpcomingEvent | "create") {
-    setEditor(target);
-  }
-
   // Reload the active search after changes so seat counts and matches come from the database.
   function eventListChanged(message: string) {
     notify(message);
     setEditor(null);
     refresh();
+  }
+
+  let results;
+  if (error) {
+    results = <div className="notice" role="alert">Could not load events. <button className="quiet" onClick={refresh}>Try again</button></div>;
+  } else if (events === null) {
+    results = <p className="notice" role="status">Loading events…</p>;
+  } else if (events.length === 0 && query) {
+    results = <section className="notice search-empty">
+      <h2 role="status">No shows match these filters.</h2>
+      <p>Try another venue or category, or widen your date and price ranges.</p>
+      <button type="reset" form="event-search" className="quiet">Show all events</button>
+    </section>;
+  } else if (events.length === 0) {
+    results = <p className="notice">No upcoming events yet.</p>;
+  } else {
+    results = <ul className="grid gap-4">{events.map(event =>
+      <EventCard key={event.id} event={event}>
+        <BookingForm event={event} token={token} signOut={signOut} refresh={refresh} />
+        {canManage && !editor && <ManageEvent event={event} token={token} signOut={signOut}
+          onEdit={() => setEditor(event)} onChanged={eventListChanged} />}
+      </EventCard>
+    )}</ul>;
   }
 
   return <main className="dashboard">
@@ -47,29 +88,8 @@ export function Dashboard({ token, signOut }: { token: string; signOut: () => vo
         event={editor === "create" ? undefined : editor} token={token} signOut={signOut}
         close={() => setEditor(null)}
         saved={() => eventListChanged(editor === "create" ? "Event created." : "Event updated.")}
-      /> : <button className="primary" onClick={() => openEditor("create")}>Create event</button>}
+      /> : <button className="primary" onClick={() => setEditor("create")}>Create event</button>}
     </div>}
-    {error ? <div className="notice" role="alert">Could not load events. <button className="quiet" onClick={refresh}>Try again</button></div>
-      : events === null ? <p className="notice" role="status">Loading events…</p>
-      : events.length === 0 ? (query ? <section className="notice search-empty">
-          <h2 role="status">No shows match these filters.</h2>
-          <p>Try another venue or category, or widen your date and price ranges.</p>
-          <button type="reset" form="event-search" className="quiet">Show all events</button>
-        </section> : <p className="notice">No upcoming events yet.</p>)
-      : <ul className="grid gap-4">{events.map(event => <EventCard key={event.id} event={event}>
-          <BookingForm event={event} token={token} signOut={signOut} refresh={refresh} />
-          {canManage && !editor && <details className="manage-event">
-            <summary>Manage event</summary>
-            <div className="manage-actions">
-              <button className="quiet" onClick={() => openEditor(event)}>Edit event</button>
-              <AddSeatsForm event={event} token={token} signOut={signOut}
-                onAdded={() => eventListChanged(`Seats added to ${event.name}.`)} />
-              <div className="manage-delete">
-                <DeleteEvent event={event} token={token} signOut={signOut}
-                  onDeleted={() => eventListChanged(`${event.name} removed from upcoming events.`)} />
-              </div>
-            </div>
-          </details>}
-        </EventCard>)}</ul>}
+    {results}
   </main>;
 }

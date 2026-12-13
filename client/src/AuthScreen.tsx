@@ -26,14 +26,18 @@ export function AuthScreen({ register = false, onLogin }: { register?: boolean; 
       const result = await response.json();
       if (!response.ok) {
         notify(result.error ?? "Your request could not be completed.", "error");
-      } else if (register) {
+        return;
+      }
+      if (register) {
         notify("Account created. Sign in to continue.");
         navigate("/login", { replace: true, state: { email } });
-      } else if (typeof result.token === "string" && result.token.length > 0) {
-        onLogin(result.token);
-      } else {
-        notify("Sign-in failed. Please try again.", "error");
+        return;
       }
+      if (typeof result.token !== "string" || !result.token.length) {
+        notify("Sign-in failed. Please try again.", "error");
+        return;
+      }
+      onLogin(result.token);
     } catch {
       notify("Could not reach the booking service. Please try again.", "error");
     } finally {
@@ -42,7 +46,10 @@ export function AuthScreen({ register = false, onLogin }: { register?: boolean; 
   }
 
   return <main className="auth-layout">
-    <div className="poster" aria-hidden="true"><div className="ticket ticket-back" /><div className="ticket ticket-front"><i className="record" /><i className="stub" /></div></div>
+    <div className="poster" aria-hidden="true">
+      <div className="ticket ticket-back" />
+      <div className="ticket ticket-front"><i className="record" /><i className="stub" /></div>
+    </div>
     <section className="form-panel">
       <h1>{title}</h1>
       <p className="intro">{register ? "Create your account to explore upcoming events." : "Sign in to see upcoming events."}</p>

@@ -25,15 +25,21 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     return () => window.clearTimeout(timer);
   }, [notice, paused]);
 
+  function dismiss() {
+    setNotice(null);
+    setPaused(false);
+  }
+
+  const isError = notice?.tone === "error";
   return <ToastContext.Provider value={notify}>
     {children}
     {notice && <div className="toast" data-tone={notice.tone}
       onMouseEnter={() => setPaused(true)} onMouseLeave={e => setPaused(e.currentTarget.matches(":focus-within"))}
       onFocus={() => setPaused(true)} onBlur={e => setPaused(e.currentTarget.matches(":hover"))}>
-      <span className="toast-icon" aria-hidden="true">{notice.tone === "error" ? "!" : "✓"}</span>
-      <p role={notice.tone === "error" ? "alert" : "status"}>{notice.message}</p>
+      <span className="toast-icon" aria-hidden="true">{isError ? "!" : "✓"}</span>
+      <p role={isError ? "alert" : "status"}>{notice.message}</p>
       <button type="button" aria-label="Dismiss notification"
-        onClick={() => { setNotice(null); setPaused(false); }}>×</button>
+        onClick={dismiss}>×</button>
     </div>}
   </ToastContext.Provider>;
 }

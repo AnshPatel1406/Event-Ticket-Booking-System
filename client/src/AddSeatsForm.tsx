@@ -4,10 +4,15 @@ import { useToast } from "./Toast";
 import { useState, type FormEvent } from "react";
 import type { UpcomingEvent } from "./EventCard";
 
+type AddSeatsFormProps = {
+  event: UpcomingEvent;
+  token: string;
+  signOut: () => void;
+  onAdded: () => void;
+};
+
 // Use the event ID from the list; ask the dashboard to refresh after a successful increment.
-export function AddSeatsForm({ event, token, signOut, onAdded }: {
-  event: UpcomingEvent; token: string; signOut: () => void; onAdded: () => void;
-}) {
+export function AddSeatsForm({ event, token, signOut, onAdded }: AddSeatsFormProps) {
   const [quantity, setQuantity] = useState("");
   const [busy, setBusy] = useState(false);
   const notify = useToast();

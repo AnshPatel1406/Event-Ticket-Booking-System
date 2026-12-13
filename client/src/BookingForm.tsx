@@ -50,14 +50,14 @@ export function BookingForm({ event, token, signOut, refresh }: BookingFormProps
     }
   }
 
-  return <>
-    {/* A deadline can pass while the card stays open; sold-out events have no quantity form. */}
-    {!beforeStart && <p role="status">Booking closed. This event has started.</p>}
-    {beforeStart && event.seatsAvailable > 0 && <form onSubmit={book} aria-label={`Book ${event.name}`}
+  // A buyer can keep the card open past the start time.
+  if (!beforeStart) return <p role="status">Booking closed. This event has started.</p>;
+  if (event.seatsAvailable <= 0) return null;
+
+  return <form onSubmit={book} aria-label={`Book ${event.name}`}
       className="mt-3 flex flex-wrap items-end gap-2">
       <label>Tickets<input className="w-20" type="number" required min={1} max={event.seatsAvailable}
         value={quantity} disabled={pending} onChange={e => setQuantity(e.target.value)} /></label>
       <button className="primary" disabled={pending}>{pending ? "Booking…" : "Book tickets"}</button>
-    </form>}
-  </>;
+  </form>;
 }

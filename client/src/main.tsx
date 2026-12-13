@@ -5,4 +5,8 @@ import { BrowserRouter } from "react-router-dom";
 import { App } from "./App";
 import "./style.css";
 
-createRoot(document.getElementById("root")!).render(<BrowserRouter><App /></BrowserRouter>);
+createRoot(document.getElementById("root")!).render(
+  <BrowserRouter>
+    <App />
+  </BrowserRouter>,
+);

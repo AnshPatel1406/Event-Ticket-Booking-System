@@ -25,12 +25,11 @@ export function useAuthenticatedList<T>(path: string, token: string, signOut: ()
         if (!response.ok) throw new Error();
         const data = await response.json();
         if (!Array.isArray(data)) throw new Error();
-        if (!controller.signal.aborted) {
-          setItems(data);
-          setLoadedPath(path);
-          onLoaded?.(data);
-          setHeaders(response.headers);
-        }
+        if (controller.signal.aborted) return;
+        setItems(data);
+        setLoadedPath(path);
+        onLoaded?.(data);
+        setHeaders(response.headers);
       } catch {
         if (!controller.signal.aborted) setError(true);
       }

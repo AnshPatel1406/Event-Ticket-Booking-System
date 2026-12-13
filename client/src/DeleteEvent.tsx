@@ -4,10 +4,15 @@ import { useToast } from "./Toast";
 import { useState } from "react";
 import type { UpcomingEvent } from "./EventCard";
 
+type DeleteEventProps = {
+  event: UpcomingEvent;
+  token: string;
+  signOut: () => void;
+  onDeleted: () => void;
+};
+
 // Keep confirmation on the selected card so the admin can identify the affected event.
-export function DeleteEvent({ event, token, signOut, onDeleted }: {
-  event: UpcomingEvent; token: string; signOut: () => void; onDeleted: () => void;
-}) {
+export function DeleteEvent({ event, token, signOut, onDeleted }: DeleteEventProps) {
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
   const notify = useToast();

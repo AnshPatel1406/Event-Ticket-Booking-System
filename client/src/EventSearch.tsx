@@ -40,6 +40,13 @@ export function EventSearch({ apply, catalog }: { apply: (query: string) => void
     notify(query.size ? "Search filters applied." : "Showing all upcoming events.");
   }
 
+  function clearFilters() {
+    setError("");
+    apply("");
+    notify("Filters cleared.");
+  }
+
+  // The full catalog keeps options available even when a search has no matches.
   function options(field: "venue" | "category") {
     const values = new Map(catalog.map(event => [event[field].toLowerCase(), event[field]]));
     return [...values.values()].sort((a, b) => a.localeCompare(b)).map(value =>
@@ -47,7 +54,7 @@ export function EventSearch({ apply, catalog }: { apply: (query: string) => void
   }
 
   return <form id="event-search" role="search" aria-label="Upcoming events" onSubmit={submit}
-    onReset={() => { setError(""); apply(""); notify("Filters cleared."); }}
+    onReset={clearFilters}
     className="search-panel">
     <label>Event name<input name="name" type="search" /></label>
     <label>Filter by venue<select name="venue" onChange={e => e.currentTarget.form?.requestSubmit()}>
@@ -63,10 +70,10 @@ export function EventSearch({ apply, catalog }: { apply: (query: string) => void
     <details className="col-span-full">
       <summary>Date &amp; price range</summary>
       <div className="search-ranges">
-    <label>From date<input name="from" type="date" /></label>
-    <label>Through date<input name="through" type="date" /></label>
-    <label>Minimum price (₹)<input name="min" type="number" min="0" max="21474836.47" step="0.01" /></label>
-    <label>Maximum price (₹)<input name="max" type="number" min="0" max="21474836.47" step="0.01" /></label>
+        <label>From date<input name="from" type="date" /></label>
+        <label>Through date<input name="through" type="date" /></label>
+        <label>Minimum price (₹)<input name="min" type="number" min="0" max="21474836.47" step="0.01" /></label>
+        <label>Maximum price (₹)<input name="max" type="number" min="0" max="21474836.47" step="0.01" /></label>
       </div>
     </details>
     {error && <p className="col-span-full" role="alert">{error}</p>}

@@ -11,7 +11,8 @@ export function useBeforeStart(start: number, enabled: boolean) {
     if (!beforeStart) return;
     const checkTime = () => setNow(Date.now());
     // Distant events need more than one timeout because browsers cap each delay.
-    const timer = window.setTimeout(checkTime, Math.min(start - Date.now(), 2_147_483_647));
+    const remainingMs = start - Date.now();
+    const timer = window.setTimeout(checkTime, Math.min(remainingMs, 2_147_483_647));
     window.addEventListener("focus", checkTime);
     return () => {
       window.clearTimeout(timer);
