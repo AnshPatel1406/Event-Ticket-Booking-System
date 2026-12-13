@@ -19,6 +19,32 @@ Buyers can search upcoming shows by name, venue, category, date or price, choose
 
 Admins can create, edit and archive shows or add seats from the dashboard. When two buyers request the last seat, PostgreSQL reserves it and records the purchase in one transaction. The other buyer sees **Seats unavailable** in their history with zero charged. Each receipt keeps the price paid even if an admin later changes the ticket price.
 
+## Screenshots
+
+These screens were captured from the application running locally with demo events.
+
+### Sign in
+
+![Box Office sign-in page with email and password fields](docs/screenshots/sign-in.png)
+
+### Find and book a show
+
+Buyers can filter upcoming shows, check prices and remaining seats, and choose a ticket quantity.
+
+![Upcoming events dashboard with search filters, ticket prices, and booking controls](docs/screenshots/upcoming-events.png)
+
+### My Bookings
+
+The two-ticket jazz reservation is confirmed. The storytelling receipt stays in the buyer’s history after cancellation.
+
+![My Bookings showing confirmed and cancelled ticket receipts](docs/screenshots/my-bookings.png)
+
+### Edit an event as an admin
+
+Opening **Manage event → Edit event** fills the form with the selected show’s current details.
+
+![Admin dashboard with the Winter Jazz Sessions edit form open](docs/screenshots/admin-edit.png)
+
 ## Installation and Local Setup
 
 ### Run the API locally
